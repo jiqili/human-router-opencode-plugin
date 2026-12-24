@@ -1,0 +1,39 @@
+{
+  "name": "@jiqili/human-router-opencode-plugin",
+  "publishConfig": { "access": "public" },
+  "version": "0.1.0",
+  "description": "Send an OpenCode prompt to a second local or cloud model.",
+  "type": "module",
+  "exports": {
+    ".": "./src/server.ts",
+    "./tui": "./src/tui.tsx",
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": ["src", "dist/gui-experimental.cjs"],
+  "scripts": {
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@opencode/client": "2.5.1",
+    "@opencode/plugin": "2.5.1",
+    "effect": "4.1.0"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.9.13 <0.10",
+    "@opentui/solid": ">=0.9.13 <0.10",
+    "solid-js": "^1.9.17"
+  },
+  "devDependencies": {
+    "@opencode/theme": "2.5.1",
+    "@opentui/core": "0.9.13",
+    "@opentui/solid": "0.9.13",
+    "@types/node": "24.12.2",
+    "solid-js": "1.9.17",
+    "typescript": "6.0.3",
+    "vite": "^7.3.0",
+    "vite-plugin-solid": "^2.11.0"
+  }
+}
