@@ -1,0 +1,7 @@
+id = "human-router"
+name = "Human Router"
+version = "0.1.1"
+contract = "1.15"
+entry = "init.ts"
+description = "Switch between your primary and second model in the composer."
+capabilities = ["server-rpc"]

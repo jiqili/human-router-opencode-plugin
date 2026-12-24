@@ -12,9 +12,9 @@
   "exports": {
     ".": "./src/server.ts",
     "./tui": "./src/tui.tsx",
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   },
-  "files": ["src", "dist/gui-experimental.cjs", "dist/web", "README.zh-CN.md"],
+  "files": ["src", "gui", "dist/web", "README.zh-CN.md"],
   "scripts": {
     "build": "vite build && vite build --config vite.web.config.ts",
     "check": "tsc --noEmit",

@@ -22,7 +22,7 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
 Some terminals send the same key code for Enter and Ctrl+Enter. Use the second button, change the shortcut, or type `/router-send your prompt`. Start a secondary turn when the session is idle. The command also works for one-off sends on Desktop.
 
-**Desktop 2.5.1 (experimental):** In an open session, Ctrl+Enter or the model pill **switches** the composer model. Click the native Send button. The selection persists until you switch back. The pill shows the return model. Desktop follows the app language; change the binding under Settings → Shortcuts → Toggle second model.
+**Desktop (Rune 2.6.7):** Open **Human Router · 2nd** above the prompt to configure or switch models, or see session usage. Allow `server-rpc` if prompted. `Ctrl+Enter` switches the composer model; click Send and switch back when ready. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
 
 ## Terminal language and shortcut
 
