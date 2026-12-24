@@ -46,7 +46,7 @@ test("备用发送保留附件与上下文标记；另一会话独立；下一�
   assert.deepEqual(f.requests[0].model, extra)
   assert.deepEqual(f.requests[0].files, [{ uri: file.uri, mention: { text: "@example.ts", start: 6, end: 17 } }])
   assert.deepEqual(f.requests[0].metadata, {})
-  await assert.rejects(f.command.execute({ sessionID: "one", prompt: { text: "duplicate" } }), /正在回复/)
+  await assert.rejects(f.command.execute({ sessionID: "one", prompt: { text: "duplicate" } }), /正在回复|Second model is busy/)
   const next = f.ctx.session.prompt({ sessionID: "one", text: "next", delivery: "queue" })
   await f.ctx.session.prompt({ sessionID: "two", text: "independent" })
   assert.deepEqual(f.requests.map((r) => r.text), ["check @example.ts", "independent"])

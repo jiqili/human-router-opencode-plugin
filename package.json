@@ -1,7 +1,12 @@
 {
   "name": "@jiqili/human-router-opencode-plugin",
   "publishConfig": { "access": "public" },
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/jiqili/human-router-opencode-plugin.git" },
+  "homepage": "https://github.com/jiqili/human-router-opencode-plugin#readme",
+  "bugs": "https://github.com/jiqili/human-router-opencode-plugin/issues",
+  "keywords": ["opencode", "opencode-plugin", "opencode-v2", "llm-router", "multi-model", "local-llm", "openai-compatible"],
   "description": "Send an OpenCode prompt to a second local or cloud model.",
   "type": "module",
   "exports": {
@@ -9,7 +14,7 @@
     "./tui": "./src/tui.tsx",
     "./gui-experimental": "./dist/gui-experimental.cjs"
   },
-  "files": ["src", "dist/gui-experimental.cjs"],
+  "files": ["src", "dist/gui-experimental.cjs", "README.zh-CN.md"],
   "scripts": {
     "build": "vite build",
     "check": "tsc --noEmit",

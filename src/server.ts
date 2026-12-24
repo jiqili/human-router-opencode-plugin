@@ -2,10 +2,12 @@ import { Model, Plugin, Provider } from "@opencode/plugin"
 import { Schema } from "effect"
 import { PROVIDER, Router, StoredSettings, errorText, normalizeSettings } from "./settings.ts"
 import { registerSend } from "./send.ts"
+import { translate } from "./ui.ts"
 
 export default Plugin.define({
   id: PROVIDER,
   async setup(ctx) {
+    const t = translate(typeof ctx.options.language === "string" ? ctx.options.language : undefined)
     const settingsKey = `settings:${ctx.location.directory}`
     const stored = await ctx.storage.get(settingsKey)
     const saved = stored === undefined ? null : Schema.decodeUnknownSync(StoredSettings)(stored)
@@ -47,20 +49,20 @@ export default Plugin.define({
         ...(custom && { custom: { baseURL: custom.baseURL, modelID: custom.modelID } }),
       },
       configure: async (input, rpc) => {
-        if (saving) return rpc.error("invalid", "另一项配置正在保存，请重试。", {})
+        if (saving) return rpc.error("invalid", t("Another save is in progress. Try again.", "另一项配置正在保存，请重试。"), {})
         saving = true
         try {
           if ("providerID" in input) {
             const { data } = await ctx.model.list({ types: ["chat"] })
             if (!data.some((item) => item.providerID === input.providerID && item.id === input.id)) {
-              return rpc.error("invalid", "此目录的备用模型不可用，请重新选择。", {})
+              return rpc.error("invalid", t("Model unavailable in this directory. Select another.", "此目录的备用模型不可用，请重新选择。"), {})
             }
             await ctx.storage.set(settingsKey, { model: input, ...(custom && { custom }) })
             model = input
             return {}
           }
 
-          const next = normalizeSettings(input)
+          const next = normalizeSettings(input, t)
           const selection = { providerID: PROVIDER, id: next.modelID }
           const previous = custom
           custom = next
@@ -70,7 +72,7 @@ export default Plugin.define({
           } catch {
             custom = previous
             await ctx.provider.reload().catch(() => undefined)
-            return rpc.error("invalid", "无法保存备用模型配置，请重试。", {})
+            return rpc.error("invalid", t("Unable to save model. Try again.", "无法保存备用模型配置，请重试。"), {})
           }
           model = selection
           return {}
@@ -81,6 +83,6 @@ export default Plugin.define({
         }
       },
     })
-    await registerSend(ctx, () => model ?? undefined)
+    await registerSend(ctx, () => model ?? undefined, t)
   },
 })

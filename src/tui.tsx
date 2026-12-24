@@ -1,7 +1,8 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import { TextareaRenderable } from "@opentui/core"
-import { Show } from "solid-js"
+import { Show, createSignal, createEffect } from "solid-js"
+import { label, shortcut, translate, usage } from "./ui.ts"
 import { configure } from "./configure.ts"
 import { Router, SEND_COMMAND, errorText } from "./settings.ts"
 
@@ -10,6 +11,18 @@ export default Plugin.define({
   setup(ctx) {
     const location = () => ctx.location ?? ctx.data.location.default()
     const rpc = ctx.client.rpc(Router)
+    const t = translate(ctx.options.language)
+    const [second, setSecond] = createSignal<string>()
+    let revision = 0
+    createEffect(() => {
+      const directory = location().directory
+      const ready = ctx.data.location.command.list(location())?.some(c => c.name === SEND_COMMAND)
+      const request = ++revision
+      setSecond(undefined)
+      if (ready) void rpc.settings({}, { location: { directory } }).then(settings => {
+        if (request === revision) setSecond(settings?.model.id)
+      }).catch(() => {})
+    })
     const warn = (message: string) => ctx.ui.toast.show({ message, variant: "warning" })
     let configuring = false
 
@@ -18,10 +31,14 @@ export default Plugin.define({
       configuring = true
       try {
         const scope = location()
-        const saved = await configure(ctx.client, scope.directory, ctx.ui.dialog)
+        const saved = await configure(ctx.client, scope.directory, ctx.ui.dialog, t)
         if (!saved) return
+        if (location().directory === scope.directory) {
+          revision++
+          setSecond(saved.id)
+        }
         await ctx.data.location.model.sync(scope)
-        ctx.ui.toast.show({ message: `备用模型已保存：${saved.providerID}/${saved.id}`, variant: "success" })
+        ctx.ui.toast.show({ message: `${t("Saved", "备用模型已保存")}: ${saved.providerID}/${saved.id}`, variant: "success" })
       } catch (error) {
         ctx.ui.toast.show({ message: errorText(error), variant: "error" })
       } finally {
@@ -33,11 +50,22 @@ export default Plugin.define({
       mode: "global",
       commands: [{
         id: "human-router.configure",
-        title: "配置备用模型",
+        title: t("Configure second model", "配置备用模型"),
         group: "Human Router",
         slash: { name: "router-config" },
         palette: true,
         run: openSettings,
+      }, {
+        id: "human-router.stats", title: t("Session model usage", "会话模型用量"),
+        group: "Human Router", slash: { name: "router-stats" }, palette: true,
+        async run() {
+          const route = ctx.ui.router.current()
+          if (route.type !== "session") return warn(t("Open a session first.", "请先打开会话。"))
+          try {
+            const message = await usage(ctx.client, route.sessionID, t)
+            await ctx.ui.dialog.alert({ title: t("Session usage · estimated USD", "会话用量 · 估算美元"), message })
+          } catch (error) { warn(errorText(error)) }
+        },
       }],
     }))
 
@@ -51,11 +79,11 @@ export default Plugin.define({
           if (!(editor instanceof TextareaRenderable)) return false
           if (checking || configuring) return
           if (footer.sessionID && ctx.data.session.status(footer.sessionID) === "running") {
-            warn("请等当前回复结束后再使用备用模型。")
+            warn(t("Wait for the current reply to finish.", "请等当前回复结束后再使用备用模型。"))
             return
           }
           if (!ctx.data.location.command.list(location())?.some((cmd) => cmd.name === SEND_COMMAND)) {
-            warn("备用发送命令尚未就绪，请稍后重试。")
+            warn(t("Second model not ready. Try again shortly.", "备用发送命令尚未就绪，请稍后重试。"))
             return
           }
           const directory = location().directory
@@ -69,6 +97,8 @@ export default Plugin.define({
               void openSettings()
               return
             }
+            setSecond(settings.model.id)
+            if (!text.trim()) return warn(t("Type a prompt first.", "请先输入问题。"))
             const prefix = `/${SEND_COMMAND} `
             if (!text.startsWith(prefix)) {
               // Inserting moves the existing attachment and mention extmarks.
@@ -87,9 +117,9 @@ export default Plugin.define({
           enabled: footer.mode === "normal",
           commands: [{
             id: "human-router.send",
-            title: "使用备用模型发送",
+            title: t("Send to second model", "使用备用模型发送"),
             group: "Human Router",
-            bind: "ctrl+return",
+            bind: shortcut(ctx.options.shortcut),
             run: (_input, event) => {
               if (sendExtra() === false) return false
               event?.preventDefault()
@@ -106,13 +136,13 @@ export default Plugin.define({
                 fg={ctx.theme.text.muted}
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseUp={(event) => { if (event.button === 0) ctx.keymap.dispatch("prompt.submit") }}
-              >[发送]</text>
+              >{`[${t("Send", "发送")} · ${label(ctx.ui.model.current()?.modelID ?? "…")}]`}</text>
               <text
                 id="human-router.extra-send"
                 fg={ctx.theme.text.base}
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseUp={(event) => { if (event.button === 0) ctx.keymap.dispatch("human-router.send") }}
-               >[备用发送]</text>
+               >{`[${t("2nd", "备用")} · ${label(second() ?? t("Configure", "配置"))}]`}</text>
             </box>
           </Show>
         )

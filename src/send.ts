@@ -1,6 +1,7 @@
 import type { Plugin } from "@opencode/plugin"
 import type { CommandInvocation } from "@opencode/plugin/promise/command"
 import { Schema } from "effect"
+import { translate } from "./ui.ts"
 import { ModelSelection, PROVIDER, SEND_COMMAND, errorText } from "./settings.ts"
 
 const SavedSelection = Schema.Struct({
@@ -34,7 +35,7 @@ function promptArguments({ prompt }: CommandInvocation) {
   }
 }
 
-export async function registerSend(ctx: Plugin.Context, configuredModel: () => ModelSelection | undefined) {
+export async function registerSend(ctx: Plugin.Context, configuredModel: () => ModelSelection | undefined, t = translate()) {
   // OpenCode 2.5 selects the model on a session, not on an individual prompt.
   // Keep the selection through tool continuations, and release it before the
   // next ordinary prompt is admitted. Different sessions never share a gate.
@@ -81,13 +82,13 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
 
   await ctx.command.transform((editor) => editor.add({
     name: SEND_COMMAND,
-    description: "仅本条消息使用备用模型",
+    description: t("Send once with the second model", "仅本条消息使用备用模型"),
     async execute(input) {
       const { sessionID, delivery } = input
       const model = configuredModel()
-      if (!model) throw new Error("请先运行 /router-config 配置备用模型。")
-      if (!input.prompt.text.trim() && !input.prompt.files?.length) throw new Error("请输入要发送的问题。")
-      if (active.has(sessionID)) throw new Error("备用模型正在回复，请等本轮结束后再发送。")
+      if (!model) throw new Error(t("Run /router-config first.", "请先运行 /router-config 配置备用模型。"))
+      if (!input.prompt.text.trim() && !input.prompt.files?.length) throw new Error(t("Enter a prompt.", "请输入要发送的问题。"))
+      if (active.has(sessionID)) throw new Error(t("Second model is busy.", "备用模型正在回复，请等本轮结束后再发送。"))
 
       const ticket = crypto.randomUUID()
       const admitted = Promise.withResolvers<void>()
@@ -110,15 +111,15 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
       }
       try {
         const session = await ctx.session.get({ sessionID })
-        if ((session.time.busy ?? 0) > (session.time.idle ?? 0)) throw new Error("请等当前回复结束后再使用备用模型。")
+        if ((session.time.busy ?? 0) > (session.time.idle ?? 0)) throw new Error(t("Wait for the current reply to finish.", "请等当前回复结束后再使用备用模型。"))
         // Model policies or a project override may have removed the provider.
         const { data: models } = await ctx.model.list({ types: ["chat"] })
         if (!models.some((m) => m.providerID === model.providerID && m.id === model.id)) {
-          throw new Error("此目录的备用模型不可用，请运行 /router-config 重新选择。")
+          throw new Error(t("Model unavailable. Run /router-config.", "此目录的备用模型不可用，请运行 /router-config 重新选择。"))
         }
         await restore(sessionID)
         const previous = (await ctx.session.get({ sessionID })).model
-        if (!previous) throw new Error("请先选择当前会话的常规模型。")
+        if (!previous) throw new Error(t("Select a primary model first.", "请先选择当前会话的常规模型。"))
         if (previous.providerID !== model.providerID || previous.id !== model.id) {
           await ctx.storage.set(previousKey(sessionID), { ...previous, temporaryID: model.id, temporaryProviderID: model.providerID })
           savedSelection = true
