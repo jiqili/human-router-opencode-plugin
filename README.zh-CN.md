@@ -38,6 +38,19 @@ opencode plugin add @jiqili/human-router-opencode-plugin
    首页和已有会话均可用。普通换行仍可用 `Shift+Enter`。如果终端把 `Ctrl+Enter` 和 `Enter` 编码为同一个按键，可直接点按钮或输入 **`/router-send 你的问题`**。
 3. 在 **OpenCode Desktop 2.5.1** 的已打开会话里，`Ctrl+Enter` 或输入框上方的 **备用 · 模型名** 按钮切换模型，之后点原生 **发送** 即可。桌面端保留选择，再点同一按钮可切回。若只想临时使用一轮，也可直接输入 `/router-send 你的问题`。界面跟随应用语言，快捷键在 Settings → Shortcuts 中搜索「切换备用模型」。
 
+## 浏览器 Web UI（OpenCode 2.5.1）
+
+`opencode pair` 为后台服务生成一次性连接链接；`opencode serve --hostname 127.0.0.1 --port 4096` 也能独立启动 API 和网页。请在已启用插件的服务和项目目录下打开会话，独立服务可能需要单独认证。
+
+**无需浏览器扩展**：输入 `/router ProviderID/模型ID` 选择该目录已有的备用模型（仅第一个 `/` 分隔 Provider），再输入 `/router-send 你的问题`。已在终端或桌面端配置的备用模型可直接使用。
+
+**输入框按钮**：从源码运行 `npm ci`、`npm run build` 后，任选一种安装方式：
+
+- Chrome / Edge：打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，点击「加载已解压的扩展程序」，选择 `dist/web` 文件夹。
+- 支持用户脚本的浏览器：把 `dist/web/human-router.user.js` 导入用户脚本管理器。局域网或 HTTPS 配对地址需在脚本管理器中添加该站点的匹配规则，例如 `http://192.168.1.10/*`。
+
+刷新网页并打开已有会话。默认匹配 `http://127.0.0.1` 和 `http://localhost` 的任意端口，仅支持页面同源的服务。点击「配置」选择模型或填写自定义 API，点击「用量」查看当前会话统计。输入文字后点击「备用」或按 `Ctrl+Enter` 仅发送这一轮；普通发送使用原生按钮。插件复用网页登录和服务端配置。更新源码后重新构建、重新加载扩展并刷新页面。
+
 ## 终端语言与快捷键
 
 默认跟随系统语言（中文或英文），快捷键为 `Ctrl+Enter`。需要覆盖终端设置时，保留已安装的服务端插件，在 `~/.config/opencode/cli.json` 中合并以下条目：

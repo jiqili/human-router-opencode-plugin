@@ -14,9 +14,9 @@
     "./tui": "./src/tui.tsx",
     "./gui-experimental": "./dist/gui-experimental.cjs"
   },
-  "files": ["src", "dist/gui-experimental.cjs", "README.zh-CN.md"],
+  "files": ["src", "dist/gui-experimental.cjs", "dist/web", "README.zh-CN.md"],
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.web.config.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
     "prepack": "npm run build"

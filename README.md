@@ -38,6 +38,19 @@ Defaults: system locale (Chinese or English) and `ctrl+enter`. To override the t
 
 Use `en` or `zh`. Combine `ctrl`, `alt` or `ctrl+alt` with optional `shift` and a letter, digit or `enter`. Use `none` for button-only operation. Choose a key your terminal can distinguish and that isn't already in use.
 
+## Browser UI (OpenCode 2.5.1)
+
+`opencode pair` prints a one-time link to the background service. `opencode serve --hostname 127.0.0.1 --port 4096` can also start a separate API and web server, which may require its own authentication. Open a session in a directory with the server plugin enabled.
+
+**Without an extension**, run `/router providerID/modelID` to select a listed model (only the first slash separates the provider), then `/router-send your prompt`. Existing directory settings from the TUI or Desktop work too.
+
+**For composer buttons**, run `npm ci` and `npm run build` from source. Choose one:
+
+- Chrome or Edge: open `chrome://extensions` or `edge://extensions`, enable Developer mode, choose **Load unpacked** and select `dist/web`.
+- Userscript manager: import `dist/web/human-router.user.js`. For LAN or HTTPS pairing, add the specific site's match pattern in the manager, e.g. `http://192.168.1.10/*`.
+
+Refresh the page and open an existing session. Defaults match HTTP localhost and 127.0.0.1 on any port. Only same-origin servers are supported. **Settings** selects a model or a custom endpoint; **Usage** reports session totals. Click **2nd** or press `Ctrl+Enter` to send a text draft once with the second model. Use the native send button for ordinary messages. Rebuild and reload the extension and page after updates.
+
 ## Local models and custom endpoints
 
 Choose **Custom API endpoint** in `/router-config` to supply an OpenAI-compatible base URL (e.g. `http://127.0.0.1:8000/v1`), a model ID and an optional API key. Do not append `/chat/completions`. The server must be able to reach the URL. Tool support is enabled.
