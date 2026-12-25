@@ -88,11 +88,23 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
     name: SEND_COMMAND,
     description: t("Send once with the second model", "仅本条消息使用备用模型"),
     async execute(input) {
-      const { sessionID, delivery } = input
+      const { sessionID } = input
+      const delivery = input.delivery ?? "steer"
       const model = configuredModel()
       if (!model) throw new Error(t("Run /router-config first.", "请先运行 /router-config 配置备用模型。"))
       if (!input.prompt.text.trim() && !input.prompt.files?.length) throw new Error(t("Enter a prompt.", "请输入要发送的问题。"))
-      if (active.has(sessionID)) throw new Error(t("Second model is busy.", "备用模型正在回复，请等本轮结束后再发送。"))
+      const prior = active.get(sessionID)
+      if (prior) {
+        if (input.delivery !== "steer" || prior.stopping) throw new Error(t("Second model is busy.", "备用模型正在回复。"))
+        await prior.admitted
+        if (prior.handedOff || prior.finished) await prior.releaseModel()
+        if (active.get(sessionID) === prior && !prior.handedOff && !prior.finished) {
+          // Reuse the owning turn and its original restoration point.
+          await ctx.session.prompt({ ...promptArguments(input), sessionID, delivery, metadata: { humanRouterTicket: prior.ticket } })
+          return
+        }
+        if (active.has(sessionID) && active.get(sessionID) !== prior) throw new Error(t("Retry sending.", "请重新发送。"))
+      }
 
       const ticket = crypto.randomUUID()
       const admitted = Promise.withResolvers<void>()
@@ -112,13 +124,13 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
         try {
           await releaseModel()
         } finally {
-          active.delete(sessionID)
+          if (active.get(sessionID) === turn) active.delete(sessionID)
           gate.resolve()
         }
       }
       try {
         const session = await ctx.session.get({ sessionID })
-        if ((session.time.busy ?? 0) > (session.time.idle ?? 0)) throw new Error(t("Wait for the current reply to finish.", "请等当前回复结束后再使用备用模型。"))
+        if (delivery !== "steer" && (session.time.busy ?? 0) > (session.time.idle ?? 0)) throw new Error(t("Wait for the current reply to finish.", "请等当前回复结束后再使用备用模型。"))
         // Model policies or a project override may have removed the provider.
         const { data: models } = await ctx.model.list({ types: ["chat"] })
         if (!models.some((m) => m.providerID === model.providerID && m.id === model.id)) {

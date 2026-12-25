@@ -12,7 +12,10 @@ function fixture(desktopVersion = "2.6.7") {
   const state = { text: "hello", session: { id: "s", serverId: "local" }, ok: true }
   const services = {
     App: { Version: desktopVersion },
-    Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, IsEmpty: () => !state.text.trim(), SetText: text => { state.text = text },
+    Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, IsEmpty: () => !state.text.trim() && !state.attached, SetText: text => { state.text = text },
+      Submitted: { Connect: fn => { state.submitted = fn } }, Delivery: () => "steer",
+      SetSelection: start => { state.caret = start; return true },
+      InsertText: text => { state.text = state.text.slice(0, state.caret) + text + state.text.slice(state.caret) },
       Model: () => ({ providerId: "primary", modelId: "one", variant: "high" }), Agent: () => "build", Composing: () => false, Focus() {} },
     Server: { OnEvent: () => ({ Connect: fn => { state.event = fn } }), async RpcAsync(_, method, input) {
       if (method === "stop") state.stop = input.sessionID
@@ -50,7 +53,7 @@ function fixture(desktopVersion = "2.6.7") {
     if (!cache.has(version)) cache.set(version, build())
     return cache.get(version)
   } })
-  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, command: commands.send, configure: commands.configure.run }
+  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, command: commands.send, configure: commands.configure.run, attachments: commands.attachments.run }
 }
 
 test("Rune enables live search, preserves nested model IDs and ignores cancellation", async () => {
@@ -223,6 +226,43 @@ test("Rune checks immediately when a short response finishes before acknowledgem
   await f.press()
   await f.state.firstCheck()
   assert.equal(f.button().icon, "arrow-up")
+})
+
+test("Alt+Enter steers primary and secondary work without enabling the other button", async () => {
+  const f = fixture()
+  f.state.session.busy = true
+  assert.equal(f.button().disabled, true)
+  await f.shortcut()
+  f.state.text = "follow up"
+  await f.shortcut()
+  assert.deepEqual(f.calls.map(c => [c.body.text, c.body.delivery]), [["hello", "steer"], ["follow up", "steer"]])
+  assert.equal(f.button().icon, "stop")
+  assert.equal(f.button().primary.disabled, true)
+})
+
+test("Rune preserves native attachment pills and adopts the submitted turn", async () => {
+  for (const draft of ["看 @pasted-image-1.png @file.ts", "", "$skill hello"]) {
+    const f = fixture()
+    f.state.attached = true
+    f.state.text = draft
+    await f.button().onPress()
+    await f.shortcut()
+    assert.equal(f.state.text, "/router-send " + draft)
+    assert.equal(f.calls.length, 0)
+    assert.equal(f.button().icon, "arrow-up")
+    f.state.running = true
+    f.state.submitted({ sessionId: "s" })
+    await f.state.timeout()
+    assert.equal(f.button().icon, "stop")
+  }
+})
+
+test("Rune explicit attachment action keeps plain text with a separate card", async () => {
+  const f = fixture()
+  f.state.attached = true
+  await f.attachments()
+  assert.equal(f.state.text, "/router-send hello")
+  assert.equal(f.calls.length, 0)
 })
 
 test("Rune preserves rejected, busy and edited drafts", async () => {

@@ -115,7 +115,7 @@ export default Plugin.define({
               const result = await rpc.turn({ sessionID: id }, { location: { directory } })
               if (disposed) return
               setOwner(result.active ? "secondary" : running ? "primary" : "idle")
-              if (!result.active) return
+              if (!result.active && !running) return
             } catch {
               if (disposed) return
               if (!running) return setOwner("idle")
@@ -145,10 +145,7 @@ export default Plugin.define({
           const editor = ctx.renderer.currentFocusedEditor
           if (!(editor instanceof TextareaRenderable)) return false
           if (checking() || configuring || !editor.plainText.trim()) return
-          if (!ready()) {
-            warn(t("Wait for the current reply to finish.", "请等当前回复结束后再使用备用模型。"))
-            return
-          }
+          if (stopping()) return
           if (!ctx.data.location.command.list(location())?.some((cmd) => cmd.name === SEND_COMMAND)) {
             warn(t("Second model not ready. Try again shortly.", "备用发送命令尚未就绪，请稍后重试。"))
             return
@@ -159,7 +156,7 @@ export default Plugin.define({
           setChecking(true)
           void rpc.settings({}, { location: { directory } }).then((settings) => {
             if (ctx.keymap.mode.current() !== "base" || footer.mode !== "normal" || footer.sessionID !== sessionID ||
-                location().directory !== directory || ctx.renderer.currentFocusedEditor !== editor || editor.plainText !== text || busy() || owner() !== "idle") return
+                location().directory !== directory || ctx.renderer.currentFocusedEditor !== editor || editor.plainText !== text || stopping()) return
             if (!settings) {
               void openSettings()
               return

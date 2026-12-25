@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
+      - gui/**
       - .github/workflows/desktop-smoke.yml
       - scripts/start-desktop-smoke.ps1
       - scripts/check-desktop.ps1
