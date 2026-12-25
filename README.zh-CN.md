@@ -40,7 +40,9 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
    Windows 上 Rune 默认也将 `Alt+Enter` 分配给原生的 **Queue first（排到队首）**。在 **Settings → Shortcuts** 中将该操作改为 `Ctrl+Alt+Enter` 或其他空闲快捷键，把 `Alt+Enter` 留给 Human Router。
 
-   主模型运行时，左侧备用按钮禁用。在 Rune **2.6.7** 中，通过左侧按钮或 `Alt+Enter` 发送后，右侧主按钮变灰并拦截点击，使用左侧停止按钮中断回复。右侧按钮覆盖在原生按钮上，正常点击由原生控件处理。键盘和其他客户端不受覆盖层限制。其他桌面版本保留原生右侧按钮；兼容插件 GUI 接口的版本仍可使用左侧备用按钮。
+   主模型运行时，左侧备用按钮禁用。通过左侧按钮或 `Alt+Enter` 发送后，右侧主按钮变灰并拦截点击，使用左侧停止按钮中断回复。覆盖层在兼容 Rune 插件接口的版本中默认启用，已在 2.6.7 实测。正常点击由原生控件处理，键盘和其他客户端不受覆盖层限制。
+
+   GitHub Actions 的 **OpenCode compatibility** 每天 03:23 UTC 检查 npm 最新稳定版，跳过已通过的相同版本和提交组合。PR 和手动运行始终测试。检查包括源码测试和构建、对应版本 Rune 类型、真实 CLI 下的本地模拟发送、停止和恢复，以及 npm 已发布插件的服务端加载和设置 RPC。定时检查失败时按宿主版本创建 Issue 并去重。升级后仍需在桌面端确认按钮对齐、禁用时点击不会穿透、`Enter` 和 `Alt+Enter` 无冲突。
 
    如需固定 Human Router 的 npm 发布版本，可在 `opencode.json(c)` 的 `plugins` 数组中填写 `@jiqili/human-router-opencode-plugin@<版本号>`。这只固定插件版本；从源码加载时，固定仓库的发布标签或提交。
 

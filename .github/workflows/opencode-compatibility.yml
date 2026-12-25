@@ -1,0 +1,80 @@
+name: OpenCode compatibility
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.detect.outputs.host }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: detect
+        name: Resolve latest stable versions
+        run: |
+          set -eu
+          host=$(npm view @opencode/cli@latest version)
+          release=$(npm view @jiqili/human-router-opencode-plugin@latest version)
+          for v in "$host" "$release"; do [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; done
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "OpenCode $host · Human Router npm $release · source $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remember successful scheduled checks
+        if: github.event_name == 'schedule'
+        id: previous
+        uses: actions/cache@v4
+        with:
+          path: .compat-passed
+          key: compat-${{ github.sha }}-${{ steps.detect.outputs.host }}-${{ steps.detect.outputs.release }}
+      - name: Check source, Rune types and real OpenCode service
+        if: steps.previous.outputs.cache-hit != 'true'
+        env:
+          HOST: ${{ steps.detect.outputs.host }}
+          RELEASE: ${{ steps.detect.outputs.release }}
+        run: |
+          set -eu
+          npm ci
+          npm run check
+          npm test
+          npm run build
+          npm install --prefix "$RUNNER_TEMP/host" "@opencode/cli@$HOST" "@opencode/plugin@$HOST"
+          npm install --prefix "$RUNNER_TEMP/release" --ignore-scripts --legacy-peer-deps "@jiqili/human-router-opencode-plugin@$RELEASE"
+          export ROUTER_CLI="$RUNNER_TEMP/host/node_modules/.bin/opencode"
+          node scripts/check-rune.mjs "$RUNNER_TEMP/host"
+          node scripts/check-host.mjs "$HOST" "$RUNNER_TEMP/release"
+          echo 'Passed. Verify Desktop alignment, click interception and shortcuts manually.' >> "$GITHUB_STEP_SUMMARY"
+          touch .compat-passed
+
+  notify:
+    needs: compatibility
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          HOST: ${{ needs.compatibility.outputs.version }}
+        with:
+          script: |
+            const title = `OpenCode ${process.env.HOST || 'latest'} compatibility check failed`
+            const repo = context.repo
+            const issues = github.paginate.iterator(github.rest.issues.listForRepo, { ...repo, state: 'open', per_page: 100 })
+            for await (const {data} of issues) {
+              if (data.some(i => !i.pull_request && i.title === title)) return
+            }
+            const url = `${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId}`
+            await github.rest.issues.create({ ...repo, title, body: `Inspect the [failed run](${url}) for setup errors or API changes. Verify the Desktop buttons and shortcuts separately.` })

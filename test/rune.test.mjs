@@ -101,11 +101,12 @@ test("Rune secondary button uses a forbidden cursor only when disabled", () => {
   assert.equal(f.button().cursor, "not-allowed")
 })
 
-test("Rune leaves native Send uncovered on unverified desktop versions", async () => {
+test("Rune keeps the primary overlay after a desktop upgrade", async () => {
   const f = fixture("2.6.8")
-  assert.equal(f.button().primary, false)
+  assert.equal(f.button().primary.disabled, false)
   await f.press()
-  assert.equal(f.button().primary, false)
+  assert.equal(f.button().primary.disabled, true)
+  assert.equal(typeof f.button().primary.onPress, "function")
   assert.equal(f.button().icon, "stop")
   assert.equal(f.calls[0].body.name, "router-send")
 })
