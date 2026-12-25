@@ -20,14 +20,19 @@ function fixture() {
         state.onSend?.()
         return { ok: state.ok }
       } },
-    Sessions: { Routed: () => state.session }, Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false },
+    Sessions: { Routed: () => state.session, Get: () => state.session, Changed: { Connect(fn) { state.changed = fn } } },
+    Commands: { Run(name) { state.stop = name; return true } },
+    Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false },
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
   let slot
   const ui = { row: (_, children) => children[0], box: (props, children) => ({ ...children[0], fill: props.fill }), iconButton: props => props }
   const exports = {}
-  runInNewContext(compiled.outputText, { exports, require: name => ({ __esModule: true, default: name === "@opencode/ui" ? ui : { defineWindow: fn => fn } }) })
-  exports.default({ GetService: name => services[name], AddSlot: value => { slot = value }, AddCommand: cmd => { commands[cmd.id] = cmd } })
+  let version = 0
+  const task = { delay: (_, fn) => { state.timeout = fn } }
+  runInNewContext(compiled.outputText, { exports, task, require: name => ({ __esModule: true, default: name === "@opencode/ui" ? ui : { defineWindow: fn => fn } }) })
+  exports.default({ CreateSignal: () => ({ Fire: () => version++, Version: () => version }),
+    GetService: name => services[name], AddSlot: value => { slot = value }, AddCommand: cmd => { commands[cmd.id] = cmd } })
   assert.equal(slot.at, "composer.toolbar")
   services.Composer.Focused = () => true
   const cache = new Map()
@@ -35,7 +40,7 @@ function fixture() {
     if (!cache.has(version)) cache.set(version, build())
     return cache.get(version)
   } })
-  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, enabled: commands.send.enabled }
+  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, command: commands.send }
 }
 
 test("Rune keeps the secondary button gray in both themes, including empty drafts", () => {
@@ -47,20 +52,23 @@ test("Rune keeps the secondary button gray in both themes, including empty draft
   }
 })
 
-test("Rune disables secondary send and shortcut for blank drafts and after sending", async () => {
+test("Rune disables secondary send and consumes Ctrl+Enter without sending when the draft is blank", async () => {
   const f = fixture()
+  assert.equal(f.command.bind, "ctrl+enter")
+  assert.equal(f.command.section, "prompt")
+  assert.equal(f.command.editable, true)
+  assert.equal(f.command.enabled(), true)
   for (const text of ["", " \n\t"]) {
     f.state.text = text
     assert.equal(f.button().disabled, true)
     assert.equal(f.button().onPress, undefined)
-    assert.equal(f.enabled(), false)
+    assert.equal(f.shortcut(), undefined)
+    assert.equal(f.calls.length, 0)
   }
   f.state.text = "你好"
-  assert.equal(f.enabled(), true)
   assert.equal(f.button().disabled, false)
   await f.button().onPress()
   assert.equal(f.button().disabled, true)
-  assert.equal(f.enabled(), false)
 })
 
 test("Rune toolbar sends once, ignores double-click and clears accepted text", async () => {
@@ -71,6 +79,33 @@ test("Rune toolbar sends once, ignores double-click and clears accepted text", a
   assert.equal(f.calls[0].body.name, "router-send")
   assert.equal(f.calls[0].body.text, "hello")
   assert.equal(f.state.text, "")
+  f.state.timeout()
+  assert.equal(f.button().icon, "arrow-up")
+})
+
+test("Rune Ctrl+Enter shows progress and allows stopping only the active secondary session", async () => {
+  const f = fixture()
+  const sending = f.shortcut()
+  assert.equal(f.button().icon, "clock")
+  await sending
+  const session = f.state.session
+  session.busy = true
+  f.state.changed(session)
+  const stop = f.button()
+  assert.equal(stop.icon, "stop")
+  assert.equal(stop.disabled, false)
+  f.state.session = { ...session, id: "other" }
+  stop.onPress()
+  assert.equal(f.state.stop, undefined)
+  assert.equal(f.button().icon, "arrow-up")
+  f.state.session = session
+  f.button().onPress()
+  assert.equal(f.state.stop, "prompt.stop")
+  assert.equal(f.button().disabled, true)
+  session.busy = false
+  f.state.changed(session)
+  assert.equal(f.button().icon, "arrow-up")
+  assert.equal(f.button().disabled, true)
 })
 
 test("Rune preserves rejected, busy and edited drafts", async () => {

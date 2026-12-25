@@ -36,7 +36,7 @@ opencode plugin add @jiqili/human-router-opencode-plugin
    | `Ctrl+Enter` 或 **[备用 · 模型名]** | 用备用模型发送这条草稿，本轮结束后恢复原来的模型和变体 |
 
    首页和已有会话均可用。普通换行仍可用 `Shift+Enter`。如果终端把 `Ctrl+Enter` 和 `Enter` 编码为同一个按键，可直接点按钮或输入 **`/router-send 你的问题`**。
-3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限以直接发送消息。首次用 `/router-config` 设置备用模型。点击原生发送按钮左侧的**灰色上箭头**或按 `Ctrl+Enter`，即可用备用模型发送本轮文字，回复结束后自动恢复。原生发送按钮不变。若要携带附件，请使用 `/router-send 你的问题` 配合原生发送。用量统计用 `/router-stats`。新版 Rune 入口替代了 Desktop 2.5.1 的旧界面入口。
+3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限以直接发送消息。首次用 `/router-config` 设置备用模型。在输入框按 `Enter` 或点击原生发送按钮使用主模型；按 `Ctrl+Enter` 或点击**灰色上箭头**使用备用模型发送本轮文字，回复结束后自动恢复主模型。若要携带附件，请使用 `/router-send 你的问题` 配合原生发送。用量统计用 `/router-stats`。新版 Rune 入口替代了 Desktop 2.5.1 的旧界面入口。
 
 ## 浏览器 Web UI（OpenCode 2.5.1）
 

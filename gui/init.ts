@@ -10,6 +10,36 @@ export default plugin.defineWindow(ctx => {
   const I18n = ctx.GetService("I18n")
   const t = (en: string, zh: string) => I18n.Locale().tag.startsWith("zh") ? zh : en
   const Tabs = ctx.GetService("Tabs")
+  const Commands = ctx.GetService("Commands")
+  const changed = ctx.CreateSignal()
+  type Turn = { phase: "sending" | "running" | "stopping"; started?: boolean }
+  const turns: Record<string, Turn> = {}
+  function turnKey(session: Session | null) {
+    return session ? `${session.serverId}/${session.id}` : `draft/${Composer.Directory()}`
+  }
+  Sessions.Changed.Connect(session => {
+    const key = turnKey(session)
+    const turn = turns[key]
+    if (!turn) return
+    if (session.busy) turn.started = true
+    else if (turn.started && turn.phase !== "sending") {
+      delete turns[key]
+      changed.Fire()
+    }
+  })
+
+  function stop(key: string, turn: Turn) {
+    const session = Sessions.Routed()
+    if (!session || turnKey(session) !== key || turns[key] !== turn || turn.phase !== "running") return
+    if (!session.busy) return
+    turn.phase = "stopping"
+    changed.Fire()
+    if (!Commands.Run("prompt.stop")) {
+      turn.phase = "running"
+      changed.Fire()
+      Toast.Error("Human Router", t("Unable to stop. Use the native Stop button.", "无法停止，请使用原生停止按钮。"))
+    }
+  }
   let working = false
 
   async function stats(session: Session) {
@@ -46,6 +76,8 @@ export default plugin.defineWindow(ctx => {
     if (working || !Composer.Active()) return
     const directory = Composer.Directory()
     const session = Sessions.Routed()
+    const key = turnKey(session)
+    const turn: Turn = { phase: "sending" }
     const draft = Composer.Text()
     const model = Composer.Model()
     const agent = Composer.Agent()
@@ -59,11 +91,13 @@ export default plugin.defineWindow(ctx => {
         return
       }
       if (action === "send") {
-        if (Composer.Composing() || !draft.trim()) return
+        if (Composer.Composing() || !draft.trim() || turns[key]) return
         if (session?.busy) {
           Toast.Info("Human Router", t("Wait for the current reply to finish.", "请等当前回复结束。"))
           return
         }
+        turns[key] = turn
+        changed.Fire()
       }
       const res = await Server.RpcAsync("human-router", "settings", {}, scope)
       if (!res.ok) {
@@ -129,6 +163,20 @@ export default plugin.defineWindow(ctx => {
         Toast.Error("Human Router", result.json?.message || result.error || t("Send failed. Draft preserved.", "发送失败，已保留草稿。"))
         return
       }
+      const server = session?.serverId ?? "local"
+      const target = `${server}/${id}`
+      if (target !== key) delete turns[key]
+      turns[target] = turn
+      turn.phase = "running"
+      turn.started = !!Sessions.Get(id, server)?.busy
+      changed.Fire()
+      // A very short reply can finish before the command acknowledgement reaches Rune.
+      task.delay(1, () => {
+        if (turns[target] === turn && !Sessions.Get(id, server)?.busy) {
+          delete turns[target]
+          changed.Fire()
+        }
+      })
       if (unchanged()) {
         Composer.SetText("")
         if (!session) Tabs.Open({ sessionId: id })
@@ -137,6 +185,10 @@ export default plugin.defineWindow(ctx => {
     } catch (error) {
       Toast.Error("Human Router", String(error))
     } finally {
+      if (turns[key] === turn && turn.phase === "sending") {
+        delete turns[key]
+        changed.Fire()
+      }
       working = false
     }
   }
@@ -148,16 +200,31 @@ export default plugin.defineWindow(ctx => {
   const send = () => run("send")
   const hasText = () => Composer.Active() && Composer.Text().trim().length > 0
   const title = t("Send with second model", "用备用模型发送")
-  ctx.AddCommand({ id: "send", title, group: "Human Router", bind: "ctrl+enter", editable: true,
-    enabled: () => Composer.Focused() && hasText() && !Composer.Composing() && !Dialog.AnyOpen(), run: send })
+  ctx.AddCommand({ id: "send", title, group: "Human Router", section: "prompt", bind: "ctrl+enter", editable: true,
+    enabled: () => Composer.Focused() && !Composer.Composing() && !Dialog.AnyOpen(),
+    run: () => {
+      // Consume Ctrl+Enter in the composer even for a blank draft so it cannot fall through to native send.
+      if (hasText()) return send()
+    },
+  })
   ctx.AddSlot({ id: "send", at: "composer.toolbar", order: 1000,
     render: view => {
-      const disabled = !hasText()
-      return view.Memo("gray-submit", `${view.dark}:${disabled}`, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
+      const version = changed.Version()
+      const session = Sessions.Routed()
+      const key = turnKey(session)
+      const turn = turns[key]
+      const running = turn?.phase === "running" && !!session?.busy
+      const disabled = turn ? !running : !hasText() || !!session?.busy
+      const label = running ? t("Stop second model", "停止备用模型回复")
+        : turn?.phase === "stopping" ? t("Stopping…", "正在停止…")
+        : turn ? t("Sending…", "正在发送…") : title
+      return view.Memo("gray-submit", `${key}:${version}:${view.dark}:${disabled}:${running}`, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
         w: 28, h: 28, mr: 4, radius: 6, fill: view.dark ? "#414141" : "#EAEAEA",
       }, [ui.iconButton({
-        icon: "arrow-up", variant: "ghost", label: title, help: title, disabled,
-        w: 28, h: 28, color: view.dark ? "#E0E0E0" : "#555555", onPress: disabled ? undefined : send,
+        icon: running ? "stop" : turn ? "clock" : "arrow-up", variant: "ghost", label, help: label,
+        keybind: turn ? undefined : "human-router.send", disabled,
+        w: 28, h: 28, color: view.dark ? "#E0E0E0" : "#555555",
+        onPress: disabled ? undefined : running ? () => stop(key, turn) : send,
       })])]))
     },
   })
