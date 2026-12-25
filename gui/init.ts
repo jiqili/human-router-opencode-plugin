@@ -149,7 +149,12 @@ export default plugin.defineWindow(ctx => {
         for (const item of models) {
           options.push({ value: `${item.providerID}/${item.id}`, group: item.providerID, label: item.name || item.id, description: item.id })
         }
-        const choice = await Dialog.SelectAsync({ title: t("Human Router · Second model", "Human Router · 备用模型"), body: directory, options })
+        const choice = await Dialog.SelectAsync({
+          title: t("Human Router · Second model", "Human Router · 备用模型"),
+          body: directory,
+          placeholder: t("Filter models…", "筛选模型…"),
+          options,
+        })
         if (!choice) return
         const index = choice.indexOf("/")
         let selected
