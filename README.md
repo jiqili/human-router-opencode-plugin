@@ -13,8 +13,10 @@ Recorded from OpenCode 2.5.1 in a pseudo-terminal, with simulated model response
 For **OpenCode V2** (target: **2.5.1**). Install globally:
 
 ```sh
-opencode plugin add @jiqili/human-router-opencode-plugin
+opencode plugin add @jiqili/human-router-opencode-plugin@latest
 ```
+
+`@latest` enables automatic updates. If Desktop shows `RPC is unavailable: human-router`, run `opencode plugin list` from the affected project. The server plugin must be active in that directory even when the button is visible. Allow time for package installation, then retry `/router-config`.
 
 1. Run `/router-config`. Filter the terminal list by provider, model name or ID. OpenCode reuses the provider's credentials. If it's missing, connect it first with `/connect`.
 2. Type a prompt. Click **[↑ 2nd · Swift]** on the left or **[↑ Send · Atlas]** on the right, or use the shortcuts above. Compact mode hides model IDs. During generation click **■ Stop** on the active side; the other button is muted and disabled.
@@ -73,4 +75,4 @@ Settings are stored per working directory on the OpenCode server. Switching prov
 
 ## Development
 
-Use Node 24+ and run `npm ci`, `npm run check`, `npm test` and `npm run build`. This repository's `opencode.json` loads the local plugin. For another project, add the absolute path to this directory to its `plugins` array instead of the npm package.
+Use Node 24+ and run `npm ci`, `npm run check`, `npm test` and `npm run build`. To test source without a global installation, copy `opencode.example.json` to `opencode.json` in this checkout. If installed globally, switch the global plugin entry from the npm package to the absolute checkout path for development. Loading both copies causes a duplicate plugin ID.
