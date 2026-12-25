@@ -13,15 +13,17 @@
 适配 OpenCode **2.5.1**。全局安装：
 
 ```sh
-opencode plugin add @jiqili/human-router-opencode-plugin
+opencode plugin add @jiqili/human-router-opencode-plugin@latest
 ```
+
+`@latest` 开启自动更新。如果 Desktop 显示 `RPC is unavailable: human-router`，请在出错的项目目录运行 `opencode plugin list`。即使窗口里有按钮，当前目录也需要加载服务端插件。首次安装完成后再试 `/router-config`。
 
 如果只想在当前项目启用，在项目的 `opencode.json(c)` 中添加：
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["@jiqili/human-router-opencode-plugin"]
+  "plugins": ["@jiqili/human-router-opencode-plugin@latest"]
 }
 ```
 
@@ -87,7 +89,7 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
 ## 从源码加载插件
 
-适配 OpenCode **2.5.1**。本目录的 `opencode.json` 已启用插件。从源码使用时，在本目录运行：
+未全局安装时，可将本目录的 `opencode.example.json` 复制为 `opencode.json` 以测试源码。已全局安装时，开发期间可将全局 npm 条目替换为本仓库绝对路径。两份同时加载会造成插件 ID 冲突。从源码使用时，在本目录运行：
 
 ```sh
 npm ci
