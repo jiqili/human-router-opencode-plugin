@@ -2,16 +2,19 @@ import type { OpenCodeClient } from "@opencode/client"
 import { translate } from "./ui.ts"
 import { PROVIDER, Router, normalizeSettings } from "./settings.ts"
 
+type Option<T> = { title: string; value: T; description?: string; category?: string }
 interface Dialogs {
   prompt(options: { title: string; description?: string; value?: string; placeholder?: string; secret?: boolean }): Promise<string | undefined>
   select<T>(options: {
     title: string
     current?: T
-    options: readonly { title: string; value: T; description?: string }[]
+    options: readonly Option<T>[]
+    placeholder?: string
+    search?: (query: string, options: readonly Option<T>[]) => readonly Option<T>[]
   }): Promise<T | undefined>
 }
 
-export async function configure(client: OpenCodeClient, directory: string, dialog: Dialogs, t = translate()) {
+export async function configure(client: OpenCodeClient, directory: string, dialog: Dialogs, t = translate(), layout: "grouped" | "steps" = "steps") {
   const second = t("Second model", "备用模型")
   const rpc = client.rpc(Router)
   const scope = { location: { directory } }
@@ -24,7 +27,22 @@ export async function configure(client: OpenCodeClient, directory: string, dialo
   const providerIDs = [...new Set(models.map((model) => model.providerID))]
   const customEndpoint = -1
   const currentProvider = providerIDs.findIndex((id) => id === current?.model.providerID)
-  const choice = await dialog.select({
+  const choice = layout === "grouped" ? await dialog.select({
+    title: second,
+    placeholder: t("Filter by provider, model or ID…", "筛选服务商、模型或 ID…"),
+    current: models.findIndex(m => m.providerID === current?.model.providerID && m.id === current?.model.id),
+    options: [
+      { title: t("Custom API endpoint", "配置自定义 API 地址"), value: customEndpoint },
+      ...models.map((m, value) => ({ title: m.name || m.id, value, category: names.get(m.providerID) ?? m.providerID, description: `${m.providerID}/${m.id}` })),
+    ],
+    search: (query, options) => {
+      const terms = query.trim().toLowerCase().split(/\s+/)
+      return options.filter(o => {
+        const text = `${o.category ?? ""} ${o.title} ${o.description ?? ""}`.toLowerCase()
+        return terms.every(term => text.includes(term))
+      })
+    },
+  }) : await dialog.select({
     title: `${second} · ${t("Select provider", "选择 Provider")}`,
     current: currentProvider < 0 ? undefined : currentProvider,
     options: [
@@ -34,8 +52,8 @@ export async function configure(client: OpenCodeClient, directory: string, dialo
   })
   if (choice === undefined) return
   if (choice !== customEndpoint) {
-    const provider = providerIDs[choice]
-    const id = await dialog.select({
+    const provider = layout === "grouped" ? models[choice].providerID : providerIDs[choice]
+    const id = layout === "grouped" ? models[choice].id : await dialog.select({
       title: `${second} · ${names.get(provider) ?? provider}`,
       current: current?.model.providerID === provider ? current.model.id : undefined,
       options: models.filter((model) => model.providerID === provider).map((model) => ({

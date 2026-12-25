@@ -16,11 +16,13 @@ For **OpenCode V2** (target: **2.5.1**). Install globally:
 opencode plugin add @jiqili/human-router-opencode-plugin
 ```
 
-1. Run `/router-config`. Choose a provider and a second model. OpenCode reuses the provider's credentials. If it's missing, connect it first with `/connect`.
-2. Type a prompt. Click **[Send · Atlas]** or **[2nd · Swift]** in the terminal footer, or use the shortcuts above. The buttons show your model IDs, shortened for space.
+1. Run `/router-config`. Filter the terminal list by provider, model name or ID. OpenCode reuses the provider's credentials. If it's missing, connect it first with `/connect`.
+2. Type a prompt. Click **[↑ 2nd · Swift]** on the left or **[↑ Send · Atlas]** on the right, or use the shortcuts above. Compact mode hides model IDs. During generation click **■ Stop** on the active side; the other button is muted and disabled.
 3. Run `/router-stats` in a session to see model usage.
 
 Some terminals send the same key code for Enter and Ctrl+Enter. Use the second button, change the shortcut, or type `/router-send your prompt`. Start a secondary turn when the session is idle. The command also works for one-off sends on Desktop.
+
+**UI tests:** `npm test` exercises Rune controls with mocked host services. `npm run test:tui` (Bun 1.4.0) renders the OpenTUI footer at 30 and 80 columns and simulates clicks with mocked OpenCode services. Both run in CI. On Windows, `./scripts/check-desktop.ps1` reads the visible English or Chinese Desktop composer via UI Automation. Run it during a secondary reply to check overlay bounds. It never clicks or sends. Verify real click interception and OS shortcuts separately.
 
 **Desktop (Rune 2.6.7):** Allow `server-write` for direct submission and run `/router-config` once. In the prompt, press `Enter` or click the native Send button to use the primary model. Press `Alt+Enter` or click the gray up arrow to send the text once with your second model. For attachments, use `/router-send your prompt` with native Send. `/router-stats` shows session usage. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
 

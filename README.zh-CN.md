@@ -27,13 +27,15 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
 ## 使用
 
-1. 在 OpenCode 中运行 **`/router-config`**，先选 Provider，再选模型。列表来自当前工作目录的可用聊天模型，复用 OpenCode 已有的账号和凭据。如果云端 Provider 不在列表里，先用 **`/connect`** 连接。如果本地服务尚未加入 OpenCode，可选 **配置自定义 API 地址**，填写 OpenAI 兼容的 API 根地址（例如 `http://127.0.0.1:8000/v1`）、服务端模型 ID（例如 `Qwen/Qwen3-8B`）和可选 API Key；工具调用默认开启。可随时改选；取消会保留原配置。
+1. 在 OpenCode 中运行 **`/router-config`**，在终端按服务商、模型名或 ID 筛选，支持用空格组合关键词。列表来自当前工作目录的可用聊天模型，复用 OpenCode 已有的账号和凭据。如果云端 Provider 不在列表里，先用 **`/connect`** 连接。如果本地服务尚未加入 OpenCode，可选 **配置自定义 API 地址**，填写 OpenAI 兼容的 API 根地址（例如 `http://127.0.0.1:8000/v1`）、服务端模型 ID（例如 `Qwen/Qwen3-8B`）和可选 API Key；工具调用默认开启。可随时改选；取消会保留原配置。
 2. 在终端界面输入问题，然后任选一种发送方式：
 
    | 操作 | 行为 |
    | --- | --- |
-   | `Enter` 或 **[发送 · 模型名]** | 按 OpenCode 输入框当前选择的模型发送 |
-   | `Ctrl+Enter` 或 **[备用 · 模型名]** | 用备用模型发送这条草稿，本轮结束后恢复原来的模型和变体 |
+   | `Ctrl+Enter` 或左侧 **[↑ 备用 · 模型名]** | 用备用模型发送这条草稿，本轮结束后恢复原来的模型和变体 |
+   | `Enter` 或右侧 **[↑ 发送 · 模型名]** | 按 OpenCode 输入框当前选择的模型发送 |
+
+   紧凑模式隐藏模型名。回复期间，点击运行一侧的 **■ 停止** 可中断请求，另一侧变灰并禁用。
 
    首页和已有会话均可用。普通换行仍可用 `Shift+Enter`。如果终端把 `Ctrl+Enter` 和 `Enter` 编码为同一个按键，可直接点按钮或输入 **`/router-send 你的问题`**。
 3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限以直接发送消息。首次用 `/router-config` 设置备用模型。在输入框按 `Enter` 或点击原生发送按钮使用主模型；按 `Alt+Enter` 或点击**灰色上箭头**使用备用模型发送本轮文字，回复结束后自动恢复主模型。若要携带附件，请使用 `/router-send 你的问题` 配合原生发送。用量统计用 `/router-stats`。新版 Rune 入口替代了 Desktop 2.5.1 的旧界面入口。
@@ -60,6 +62,8 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 刷新网页并打开已有会话。默认匹配 `http://127.0.0.1` 和 `http://localhost` 的任意端口，仅支持页面同源的服务。点击「配置」选择模型或填写自定义 API，点击「用量」查看当前会话统计。输入文字后点击「备用」或按 `Ctrl+Enter` 仅发送这一轮；普通发送使用原生按钮。插件复用网页登录和服务端配置。更新源码后重新构建、重新加载扩展并刷新页面。
 
 ## 终端语言与快捷键
+
+**界面测试**：`npm test` 在模拟宿主中测试 Rune 控件；`npm run test:tui`（Bun 1.4.0）使用 OpenTUI 渲染 30 列和 80 列终端并模拟点击，OpenCode 服务由测试替代。两者都在 CI 中运行。Windows 上可运行 `./scripts/check-desktop.ps1` 只读检查可见的中英文桌面输入框，备用回复期间还会检查遮罩范围。脚本不点击、不发送；点击穿透和系统快捷键需另行实测。
 
 默认跟随系统语言（中文或英文），快捷键为 `Ctrl+Enter`。需要覆盖终端设置时，保留已安装的服务端插件，在 `~/.config/opencode/cli.json` 中合并以下条目：
 

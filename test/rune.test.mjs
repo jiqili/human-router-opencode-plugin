@@ -16,17 +16,20 @@ function fixture(desktopVersion = "2.6.7") {
       Model: () => ({ providerId: "primary", modelId: "one", variant: "high" }), Agent: () => "build", Composing: () => false, Focus() {} },
     Server: { OnEvent: () => ({ Connect: fn => { state.event = fn } }), async RpcAsync(_, method, input) {
       if (method === "stop") state.stop = input.sessionID
+      if (method === "configure") state.saved = input
       return { ok: true, json: { output: method === "settings" ? { model: { id: "two" } } : { active: !!state.running } } }
     },
       async RequestAsync(method, path, body) {
         calls.push({ method, path, body })
+        if (path === "/api/model?types=chat") return { ok: true, json: { data: state.models } }
         if (path === "/api/session") return { ok: true, json: { data: { id: "new" } } }
         state.onSend?.()
         return { ok: state.ok }
       } },
     Sessions: { Routed: () => state.session, Get: () => state.session },
-    Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false },
-    Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
+    Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false,
+      SelectAsync: async spec => { state.picker = spec; return state.choice } },
+    Toast: { Error: (...args) => errors.push(args), Info() {}, Success() {} }, I18n: { Locale: () => ({ tag: state.locale ?? "en" }) },
   }
   let slot
   const ui = { row: (_, children) => ({ ...children[0].child, fill: children[0].fill, cursor: children[0].cursor, primary: children[1] }),
@@ -47,8 +50,38 @@ function fixture(desktopVersion = "2.6.7") {
     if (!cache.has(version)) cache.set(version, build())
     return cache.get(version)
   } })
-  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, command: commands.send }
+  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, command: commands.send, configure: commands.configure.run }
 }
+
+test("Rune enables live search, preserves nested model IDs and ignores cancellation", async () => {
+  const f = fixture()
+  f.state.models = [{ providerID: "cloud", name: "Swift", id: "team/swift" }]
+  await f.configure()
+  assert.equal(f.state.picker.placeholder, "Filter models…")
+  assert.equal(f.state.saved, undefined)
+  f.state.locale = "zh-CN"
+  f.state.choice = f.state.picker.options[1].value
+  await f.configure()
+  assert.equal(f.state.picker.placeholder, "筛选模型…")
+  assert.deepEqual({ ...f.state.saved }, { providerID: "cloud", id: "team/swift" })
+  assert.deepEqual(f.errors, [])
+})
+
+test("Rune primary cover extends one point beyond native Send on each edge", async () => {
+  const f = fixture()
+  await f.press()
+  for (const dark of [false, true]) {
+    const { primary, w, h } = f.button(dark)
+    assert.equal(primary.raise, true)
+    assert.equal(primary.cursor, "not-allowed")
+    assert.equal(primary.child.w, w)
+    assert.equal(primary.child.h, h)
+    assert.equal(-primary.pin.right - primary.w, 3)
+    assert.equal(-primary.pin.right, 4 + w + 1)
+    assert.equal(primary.pin.top, -1)
+    assert.equal(primary.h, h + 2)
+  }
+})
 
 test("Rune keeps the secondary button gray in both themes, including empty drafts", () => {
   const f = fixture()

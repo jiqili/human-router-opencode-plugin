@@ -19,6 +19,7 @@
     "build": "vite build && vite build --config vite.web.config.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "test:tui": "bun test --preload @opentui/solid/preload test/tui.test.tsx",
     "prepack": "npm run build"
   },
   "dependencies": {

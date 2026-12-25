@@ -39,6 +39,10 @@ jobs:
         with:
           path: .compat-passed
           key: compat-${{ github.sha }}-${{ steps.detect.outputs.host }}-${{ steps.detect.outputs.release }}
+      - uses: oven-sh/setup-bun@v2
+        if: steps.previous.outputs.cache-hit != 'true'
+        with:
+          bun-version: '1.4.0'
       - name: Check source, Rune types and real OpenCode service
         if: steps.previous.outputs.cache-hit != 'true'
         env:
@@ -49,12 +53,23 @@ jobs:
           npm ci
           npm run check
           npm test
+          npm run test:tui
           npm run build
           npm install --prefix "$RUNNER_TEMP/host" "@opencode/cli@$HOST" "@opencode/plugin@$HOST"
           npm install --prefix "$RUNNER_TEMP/release" --ignore-scripts --legacy-peer-deps "@jiqili/human-router-opencode-plugin@$RELEASE"
           export ROUTER_CLI="$RUNNER_TEMP/host/node_modules/.bin/opencode"
           node scripts/check-rune.mjs "$RUNNER_TEMP/host"
           node scripts/check-host.mjs "$HOST" "$RUNNER_TEMP/release"
+          # Also run the TUI against the new SDK, leaving the locked plugin intact.
+          mkdir "$RUNNER_TEMP/tui"
+          cp -r src test tsconfig.json package.json package-lock.json "$RUNNER_TEMP/tui/"
+          (
+            cd "$RUNNER_TEMP/tui"
+            npm install --ignore-scripts --no-save "@opencode/plugin@$HOST" "@opencode/client@$HOST" "@opencode/theme@$HOST"
+            node -e "const cfg=require('./tsconfig.json'); cfg.include=['src/tui.tsx']; require('fs').writeFileSync('tsconfig.tui.json', JSON.stringify(cfg))"
+            npm run check -- -p tsconfig.tui.json
+            npm run test:tui
+          )
           echo 'Passed. Verify Desktop alignment, click interception and shortcuts manually.' >> "$GITHUB_STEP_SUMMARY"
           touch .compat-passed
 
