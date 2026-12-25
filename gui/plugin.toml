@@ -1,7 +1,7 @@
 id = "human-router"
 name = "Human Router"
-version = "0.2.0"
+version = "0.2.1"
 contract = "1.22"
 entry = "init.ts"
-description = "Send the current text once with the second model from the composer toolbar."
+description = "Send or steer with a second model and prepare native attachment submissions."
 capabilities = ["server-write"]

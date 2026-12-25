@@ -101,7 +101,53 @@ export default plugin.defineWindow(ctx => {
     await Dialog.AlertAsync({ title: t("Session usage · estimated USD", "会话用量 · 估算美元"), body: lines.join("\n\n") || t("No completed calls yet.", "暂无已完成的调用。") })
   }
 
-  async function run(action: "send" | "stats" | "configure") {
+  // Rune 1.22 cannot enumerate the draft's files or invoke prompt.submit.
+  // Insert in front of the native pills; replacing the text destroys their identity.
+  const prefix = "/router-send "
+  let prepared: string | undefined
+  function prepareNative(draft: string) {
+    if (!draft.startsWith(prefix)) {
+      if (!Composer.SetSelection(0, 0)) return
+      Composer.InsertText(prefix)
+      Composer.SetSelection(prefix.length + draft.length, prefix.length + draft.length)
+    }
+    prepared = turnKey(Sessions.Routed())
+    Composer.Focus()
+    const key = Composer.Delivery() === "queue" ? ctx.GetService("Commands").Keybind("prompt.submit.alternate") : "Enter"
+    Toast.Info("Human Router", t(`Press ${key || "Submit alternate"} to send with attachments.`, `按 ${key || "备用提交快捷键"} 连同附件发送。`))
+  }
+
+  // Native commands (including a first message) are acknowledged asynchronously.
+  // Adopt only a turn the server actually owns, never infer ownership from busy.
+  Composer.Submitted.Connect(event => {
+    if (!prepared || prepared !== turnKey(Sessions.Routed())) return
+    prepared = undefined
+    let id = event.sessionId
+    async function check(attempt: number) {
+      const session = Sessions.Routed()
+      if (session && (!id || id === session.id) && (!event.directory || session.directory === event.directory)) {
+        id = session.id
+        const key = turnKey(session)
+        const scope = { directory: session.directory, server: session.serverId }
+        if (turns[key]) return
+        try {
+          const result = await Server.RpcAsync("human-router", "turn", { sessionID: id }, scope)
+          if (turns[key]) return
+          if (result.ok && result.json?.output?.active) {
+            const turn: Turn = { phase: "running" }
+            turns[key] = turn
+            changed.Fire()
+            watchTurn(key, turn, id, scope)
+            return
+          }
+        } catch { return }
+      }
+      if (attempt < 4) task.delay(0.25 * attempt, () => check(attempt + 1))
+    }
+    task.delay(0.15, () => check(1))
+  })
+
+  async function run(action: "send" | "stats" | "configure", shortcut = false, native = false) {
     if (working || !Composer.Active()) return
     const directory = Composer.Directory()
     const session = Sessions.Routed()
@@ -120,12 +166,10 @@ export default plugin.defineWindow(ctx => {
         return
       }
       if (action === "send") {
-        if (Composer.Composing() || !draft.trim() || turns[key]) return
-        if (session?.busy) {
-          Toast.Info("Human Router", t("Wait for the current reply to finish.", "请等当前回复结束。"))
-          return
-        }
-        turns[key] = turn
+        const current = turns[key]
+        if (Composer.Composing() || Composer.IsEmpty() || (current && current.phase !== "running")) return
+        if (!shortcut && (session?.busy || current)) return
+        if (!current) turns[key] = turn
         changed.Fire()
       }
       const res = await Server.RpcAsync("human-router", "settings", {}, scope)
@@ -173,6 +217,10 @@ export default plugin.defineWindow(ctx => {
         return
       }
       if (!unchanged()) return
+      if (native || !draft.trim() || draft.includes("@") || /(^|\s)\$[a-zA-Z]/.test(draft) || draft.startsWith(prefix)) {
+        prepareNative(draft)
+        return
+      }
       let id = session?.id
       if (!id) {
         if (!model || !directory) {
@@ -228,13 +276,15 @@ export default plugin.defineWindow(ctx => {
   ctx.AddCommand({ id: "stats", title: t("Session usage", "会话用量"), group: "Human Router",
     slash: { name: "router-stats" }, requiresSession: true, run: () => run("stats") })
   const send = () => run("send")
-  const hasText = () => Composer.Active() && Composer.Text().trim().length > 0
+  const hasDraft = () => Composer.Active() && !Composer.IsEmpty()
   const title = t("Send with second model", "用备用模型发送")
+  ctx.AddCommand({ id: "attachments", title: t("Send with attachments to second model", "使用备用模型发送附件"), group: "Human Router",
+    section: "prompt", enabled: hasDraft, run: () => run("send", true, true) })
   ctx.AddCommand({ id: "send", title, group: "Human Router", section: "prompt", bind: "alt+enter", editable: true,
     enabled: () => Composer.Focused() && !Composer.Composing() && !Dialog.AnyOpen(),
     run: () => {
       // Consume Alt+Enter in the composer even for a blank draft.
-      if (hasText()) return send()
+      if (hasDraft()) return run("send", true)
     },
   })
   ctx.AddSlot({ id: "send", at: "composer.toolbar", order: 1000,
@@ -244,7 +294,7 @@ export default plugin.defineWindow(ctx => {
       const key = turnKey(session)
       const turn = turns[key]
       const running = turn?.phase === "running"
-      const disabled = turn ? !running : !hasText() || !!session?.busy
+      const disabled = turn ? !running : !hasDraft() || !!session?.busy
       const label = running ? t("Stop second model", "停止备用模型回复")
         : turn?.phase === "stopping" ? t("Stopping…", "正在停止…")
         : turn ? t("Sending…", "正在发送…") : title

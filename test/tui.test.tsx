@@ -88,6 +88,10 @@ for (const detailed of [true, false]) test(`TUI renders and clicks both sends an
     shortcut.run()
     await screen.waitForFrame(text => text.includes("■ Stop · 2nd"))
     expect(calls.slice(4)).toEqual(["/router-send keyboard"])
+    editor.insertText("steer")
+    shortcut.run()
+    await screen.flush()
+    expect(calls.at(-1)).toBe("/router-send steer")
     extra = false
     setBusy(false)
     await screen.waitForFrame(text => !text.includes("Stop"))
@@ -97,6 +101,6 @@ for (const detailed of [true, false]) test(`TUI renders and clicks both sends an
     editor.insertText(" updated")
     await screen.flush()
     expect(editor.plainText).toBe("draft updated")
-    expect(calls).toHaveLength(5)
+    expect(calls).toHaveLength(6)
   } finally { screen.renderer.destroy() }
 })

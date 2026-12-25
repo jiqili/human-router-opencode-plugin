@@ -28,7 +28,7 @@ export default Plugin.define({
         models: [
           {
             ...Model.Info.default(providerID, Model.ID.make(custom.modelID)),
-            capabilities: { tools: true, input: ["text"], output: ["text"] },
+            capabilities: { tools: true, input: ["text", "image"], output: ["text"] },
           },
         ],
       })

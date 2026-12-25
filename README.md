@@ -22,11 +22,13 @@ opencode plugin add @jiqili/human-router-opencode-plugin@latest
 2. Type a prompt. Click **[↑ 2nd · Swift]** on the left or **[↑ Send · Atlas]** on the right, or use the shortcuts above. Compact mode hides model IDs. During generation click **■ Stop** on the active side; the other button is muted and disabled.
 3. Run `/router-stats` in a session to see model usage.
 
-Some terminals send the same key code for Enter and Ctrl+Enter. Use the second button, change the shortcut, or type `/router-send your prompt`. Start a secondary turn when the session is idle. The command also works for one-off sends on Desktop.
+Some terminals send the same key code for Enter and Ctrl+Enter. Use the second button, change the shortcut, or type `/router-send your prompt`. Shortcuts can steer a running session even while the other button is disabled. The selected model takes over at the next agent step. An in-flight tool or model call may finish first. The original model and variant are restored when the session finishes.
 
 **UI tests:** `npm test` exercises Rune controls with mocked host services. `npm run test:tui` (Bun 1.4.0) renders the OpenTUI footer at 30 and 80 columns and simulates clicks with mocked OpenCode services. Both run in CI. On Windows, `./scripts/check-desktop.ps1` reads the visible English or Chinese Desktop composer via UI Automation. Run it during a secondary reply to check overlay bounds. It never clicks or sends. Verify real click interception and OS shortcuts separately.
 
-**Desktop (Rune 2.6.7):** Allow `server-write` for direct submission and run `/router-config` once. In the prompt, press `Enter` or click the native Send button to use the primary model. Press `Alt+Enter` or click the gray up arrow to send the text once with your second model. For attachments, use `/router-send your prompt` with native Send. `/router-stats` shows session usage. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
+**Desktop (Rune 2.6.7):** Allow `server-write` and run `/router-config` once. `Enter` sends to the primary model; `Alt+Enter` sends to the second model. Set the general follow-up behavior to **Steer** for native Enter to take over during generation. Queue keeps its normal behavior. `/router-stats` shows session usage.
+
+**Attachments:** Primary sends use the native composer. For pasted images with `@` labels, mentions, and attachment-only drafts, the gray arrow or `Alt+Enter` inserts `/router-send ` before the existing draft. Confirm with `Enter` (or the indicated alternate shortcut in Queue mode). Rune 1.22 cannot list attachments or submit the native composer from a plugin. When a file appears only as a card alongside plain text, choose **Human Router → Send with attachments to second model** in the command palette before confirming. Direct text submission cannot detect that card. Inline files require a compatible model; native slash commands may omit path-only references, comments and quotes.
 
 On Windows, Rune also assigns `Alt+Enter` to **Queue first** by default. In **Settings → Shortcuts**, move that native action to `Ctrl+Alt+Enter` (or another unused shortcut) to free `Alt+Enter` for Human Router.
 

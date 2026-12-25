@@ -85,6 +85,26 @@ test("备用发送保留附件与上下文标记；另一会话独立；下一�
   assert.equal(f.storage.size, 0)
 })
 
+test("busy primary → secondary → secondary → primary → secondary preserves attachments and restores the original variant", async () => {
+  const f = await fixture()
+  f.ctx.session.get = ({ sessionID }) => ({ model: f.models.get(sessionID), time: { busy: 2, idle: 1 } })
+  const file = { uri: "data:image/png;base64,AA==", name: "dot.png" }
+  const input = { sessionID: "one", delivery: "steer" }
+  const send = () => f.command.execute({ ...input, prompt: { text: "", files: [file] } })
+  await send()
+  await send()
+  assert.deepEqual(f.requests[1].files, [file])
+  await f.ctx.session.prompt({ ...input, text: "back" })
+  assert.equal((await f.router.turn(input)).active, false)
+  await send()
+  assert.equal((await f.router.turn(input)).active, true)
+  assert.deepEqual(f.requests.map(r => r.model), [extra, extra, regular, extra])
+  f.finished.resolve()
+  await f.ctx.session.prompt({ ...input, delivery: "queue", text: "later" })
+  assert.deepEqual(f.models.get("one"), regular)
+  assert.equal(f.storage.size, 0)
+})
+
 test("普通即时消息可以在备用模型执行中途转回原模型，无需等待会话空闲", async () => {
   const f = await fixture()
   await f.command.execute({ sessionID: "one", prompt: { text: "question" }, delivery: "steer" })

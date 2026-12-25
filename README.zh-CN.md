@@ -40,7 +40,9 @@ opencode plugin add @jiqili/human-router-opencode-plugin@latest
    紧凑模式隐藏模型名。回复期间，点击运行一侧的 **■ 停止** 可中断请求，另一侧变灰并禁用。
 
    首页和已有会话均可用。普通换行仍可用 `Shift+Enter`。如果终端把 `Ctrl+Enter` 和 `Enter` 编码为同一个按键，可直接点按钮或输入 **`/router-send 你的问题`**。
-3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限以直接发送消息。首次用 `/router-config` 设置备用模型。在输入框按 `Enter` 或点击原生发送按钮使用主模型；按 `Alt+Enter` 或点击**灰色上箭头**使用备用模型发送本轮文字，回复结束后自动恢复主模型。若要携带附件，请使用 `/router-send 你的问题` 配合原生发送。用量统计用 `/router-stats`。新版 Rune 入口替代了 Desktop 2.5.1 的旧界面入口。
+3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限，首次用 `/router-config` 设置备用模型。按 `Enter` 使用主模型；按 `Alt+Enter` 使用备用模型。在常规设置中将后续消息行为设为 **Steer（插话）**，即可在运行中用原生 `Enter` 切回主模型。选择 Queue 时原生发送会排队。用量统计用 `/router-stats`。
+
+   **附件：** 主模型沿用原生发送。粘贴图片后正文中有 `@` 标记、使用提及或只附文件时，点击灰色箭头或按 `Alt+Enter` 会在原草稿前插入 `/router-send `。按 `Enter` 确认（排队模式下按提示使用另一提交快捷键）。Rune 1.22 不允许插件枚举附件或直接提交原生输入框。若正文是普通文字，附件只显示为独立卡片，请从命令面板选择 **Human Router → 使用备用模型发送附件** 后确认，直接发送文字无法识别这种卡片。模型需支持相应文件类型；原生斜杠命令可能省略仅有路径的引用、批注和引用卡片。
 
    Windows 上 Rune 默认也将 `Alt+Enter` 分配给原生的 **Queue first（排到队首）**。在 **Settings → Shortcuts** 中将该操作改为 `Ctrl+Alt+Enter` 或其他空闲快捷键，把 `Alt+Enter` 留给 Human Router。
 
@@ -85,7 +87,7 @@ opencode plugin add @jiqili/human-router-opencode-plugin@latest
 
 备用选择按工作目录保存在 OpenCode 服务端。自定义 API 的地址和 Key 也保存在服务端插件存储中；切到其他 Provider 后，原来的自定义模型仍可从 **Human Router** 选回。Key 不会回填到向导；重新保存自定义 API 时请填写要使用的 Key，留空则取消鉴权。OpenCode 2.5.1 的终端输入框在输入时会显示 Key，桌面端会遮挡输入。API 地址从服务端访问，勿附加 `/chat/completions`。
 
-`/router-send` 使用 OpenCode 的原生会话和模型调用。备用发送在当前会话空闲时使用，避免接管已经开始的任务。备用模型工作期间仍可用普通发送插话，或将下一条普通消息排队；其他会话可独立工作。
+`/router-send` 使用 OpenCode 的原生会话和模型调用。运行期间按钮保持互斥，快捷键可以插话。选中的模型从 Agent 下一步开始接管，正在执行的工具或模型请求可能会先完成。任务结束后恢复原主模型和推理档位；其他会话独立运行。
 
 ## 从源码加载插件
 
