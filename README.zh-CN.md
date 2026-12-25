@@ -40,6 +40,8 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
    Windows 上 Rune 默认也将 `Alt+Enter` 分配给原生的 **Queue first（排到队首）**。在 **Settings → Shortcuts** 中将该操作改为 `Ctrl+Alt+Enter` 或其他空闲快捷键，把 `Alt+Enter` 留给 Human Router。
 
+   主模型运行时，左侧备用按钮禁用。通过左侧按钮或 `Alt+Enter` 发送后，右侧主按钮变灰并拦截点击，使用左侧停止按钮中断回复。右侧按钮覆盖在 Rune 2.6.7 原生按钮上，正常点击由原生控件处理。键盘和其他客户端不受此覆盖层限制。升级 Rune 后请检查按钮对齐情况。
+
 ## 浏览器 Web UI（OpenCode 2.5.1）
 
 `opencode pair` 为后台服务生成一次性连接链接；`opencode serve --hostname 127.0.0.1 --port 4096` 也能独立启动 API 和网页。请在已启用插件的服务和项目目录下打开会话，独立服务可能需要单独认证。

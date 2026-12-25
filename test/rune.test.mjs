@@ -11,7 +11,7 @@ function fixture() {
   const calls = [], commands = {}, tabs = [], errors = []
   const state = { text: "hello", session: { id: "s", serverId: "local" }, ok: true }
   const services = {
-    Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, SetText: text => { state.text = text },
+    Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, IsEmpty: () => !state.text.trim(), SetText: text => { state.text = text },
       Model: () => ({ providerId: "primary", modelId: "one", variant: "high" }), Agent: () => "build", Composing: () => false, Focus() {} },
     Server: { OnEvent: () => ({ Connect: fn => { state.event = fn } }), async RpcAsync(_, method, input) {
       if (method === "stop") state.stop = input.sessionID
@@ -28,7 +28,7 @@ function fixture() {
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
   let slot
-  const ui = { row: (_, children) => children[0], box: (props, children) => ({ ...children[0], fill: props.fill }), iconButton: props => props }
+  const ui = { row: (_, children) => ({ ...children[0], primary: children[1] }), box: (props, children) => ({ ...children[0], ...props }), iconButton: props => props, icon: name => ({ icon: name }) }
   const exports = {}
   let version = 0
   const task = { spawn: fn => { state.firstCheck = fn }, delay: (seconds, fn) => {
@@ -87,6 +87,36 @@ test("Rune toolbar sends once, ignores double-click and clears accepted text", a
   assert.equal(f.state.text, "")
   await f.state.timeout()
   assert.equal(f.button().icon, "arrow-up")
+})
+
+test("Rune primary overlay only intercepts clicks during a secondary turn", async () => {
+  const f = fixture()
+  assert.equal(f.button().primary.disabled, false)
+  assert.equal(f.button().primary.onPress, undefined)
+  const sending = f.press()
+  assert.equal(f.button().primary.disabled, true)
+  await sending
+  f.state.running = true
+  f.state.session.busy = true
+  f.state.text = "a new draft"
+  const locked = f.button().primary
+  assert.equal(locked.disabled, true)
+  assert.equal(locked.icon, "arrow-up")
+  locked.onPress()
+  assert.equal(f.state.stop, undefined)
+  assert.equal(f.calls.length, 1)
+  await f.button().onPress()
+  assert.equal(f.button().primary.disabled, true)
+  f.state.running = false
+  f.state.session.busy = false
+  await f.state.timeout()
+  assert.equal(f.button().primary.onPress, undefined)
+  assert.equal(f.button().primary.disabled, false)
+  assert.equal(f.state.text, "a new draft")
+  f.state.session.busy = true
+  f.state.text = ""
+  assert.equal(f.button().primary.icon, "stop")
+  assert.equal(f.button().disabled, true)
 })
 
 test("Rune Alt+Enter keeps Stop across agent transitions and targets only the owning session", async () => {

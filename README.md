@@ -26,6 +26,8 @@ Some terminals send the same key code for Enter and Ctrl+Enter. Use the second b
 
 On Windows, Rune also assigns `Alt+Enter` to **Queue first** by default. In **Settings → Shortcuts**, move that native action to `Ctrl+Alt+Enter` (or another unused shortcut) to free `Alt+Enter` for Human Router.
 
+The left button is disabled while the primary model runs. During a turn started with the left button or `Alt+Enter`, the right button grays out and blocks clicks. Use the left Stop button to interrupt. The right button overlays Rune 2.6.7's native control and passes normal clicks through. This overlay does not block keyboard commands or other clients. Check alignment after upgrading Rune.
+
 ## Terminal language and shortcut
 
 Defaults: system locale (Chinese or English) and `ctrl+enter`. To override the terminal settings, merge this entry into `~/.config/opencode/cli.json` while keeping the server plugin installed:
