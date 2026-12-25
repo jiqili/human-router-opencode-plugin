@@ -27,18 +27,43 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
 ## 使用
 
-1. 在 OpenCode 中运行 **`/router-config`**，先选 Provider，再选模型。列表来自当前工作目录的可用聊天模型，复用 OpenCode 已有的账号和凭据。如果云端 Provider 不在列表里，先用 **`/connect`** 连接。如果本地服务尚未加入 OpenCode，可选 **配置自定义 API 地址**，填写 OpenAI 兼容的 API 根地址（例如 `http://127.0.0.1:8000/v1`）、服务端模型 ID（例如 `Qwen/Qwen3-8B`）和可选 API Key；工具调用默认开启。可随时改选；取消会保留原配置。
+1. 在 OpenCode 中运行 **`/router-config`**，在终端按服务商、模型名或 ID 筛选，支持用空格组合关键词。列表来自当前工作目录的可用聊天模型，复用 OpenCode 已有的账号和凭据。如果云端 Provider 不在列表里，先用 **`/connect`** 连接。如果本地服务尚未加入 OpenCode，可选 **配置自定义 API 地址**，填写 OpenAI 兼容的 API 根地址（例如 `http://127.0.0.1:8000/v1`）、服务端模型 ID（例如 `Qwen/Qwen3-8B`）和可选 API Key；工具调用默认开启。可随时改选；取消会保留原配置。
 2. 在终端界面输入问题，然后任选一种发送方式：
 
    | 操作 | 行为 |
    | --- | --- |
-   | `Enter` 或 **[发送 · 模型名]** | 按 OpenCode 输入框当前选择的模型发送 |
-   | `Ctrl+Enter` 或 **[备用 · 模型名]** | 用备用模型发送这条草稿，本轮结束后恢复原来的模型和变体 |
+   | `Ctrl+Enter` 或左侧 **[↑ 备用 · 模型名]** | 用备用模型发送这条草稿，本轮结束后恢复原来的模型和变体 |
+   | `Enter` 或右侧 **[↑ 发送 · 模型名]** | 按 OpenCode 输入框当前选择的模型发送 |
+
+   紧凑模式隐藏模型名。回复期间，点击运行一侧的 **■ 停止** 可中断请求，另一侧变灰并禁用。
 
    首页和已有会话均可用。普通换行仍可用 `Shift+Enter`。如果终端把 `Ctrl+Enter` 和 `Enter` 编码为同一个按键，可直接点按钮或输入 **`/router-send 你的问题`**。
-3. 在 **OpenCode Desktop 2.5.1** 的已打开会话里，`Ctrl+Enter` 或输入框上方的 **备用 · 模型名** 按钮切换模型，之后点原生 **发送** 即可。桌面端保留选择，再点同一按钮可切回。若只想临时使用一轮，也可直接输入 `/router-send 你的问题`。界面跟随应用语言，快捷键在 Settings → Shortcuts 中搜索「切换备用模型」。
+3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限以直接发送消息。首次用 `/router-config` 设置备用模型。在输入框按 `Enter` 或点击原生发送按钮使用主模型；按 `Alt+Enter` 或点击**灰色上箭头**使用备用模型发送本轮文字，回复结束后自动恢复主模型。若要携带附件，请使用 `/router-send 你的问题` 配合原生发送。用量统计用 `/router-stats`。新版 Rune 入口替代了 Desktop 2.5.1 的旧界面入口。
+
+   Windows 上 Rune 默认也将 `Alt+Enter` 分配给原生的 **Queue first（排到队首）**。在 **Settings → Shortcuts** 中将该操作改为 `Ctrl+Alt+Enter` 或其他空闲快捷键，把 `Alt+Enter` 留给 Human Router。
+
+   主模型运行时，左侧备用按钮禁用。通过左侧按钮或 `Alt+Enter` 发送后，右侧主按钮变灰并拦截点击，使用左侧停止按钮中断回复。覆盖层在兼容 Rune 插件接口的版本中默认启用，已在 2.6.7 实测。正常点击由原生控件处理，键盘和其他客户端不受覆盖层限制。
+
+   GitHub Actions 的 **OpenCode compatibility** 每天 03:23 UTC 检查 npm 最新稳定版，跳过已通过的相同版本和提交组合。PR 和手动运行始终测试。检查包括源码测试和构建、对应版本 Rune 类型、真实 CLI 下的本地模拟发送、停止和恢复，以及 npm 已发布插件的服务端加载和设置 RPC。定时检查失败时按宿主版本创建 Issue 并去重。升级后仍需在桌面端确认按钮对齐、禁用时点击不会穿透、`Enter` 和 `Alt+Enter` 无冲突。
+
+   如需固定 Human Router 的 npm 发布版本，可在 `opencode.json(c)` 的 `plugins` 数组中填写 `@jiqili/human-router-opencode-plugin@<版本号>`。这只固定插件版本；从源码加载时，固定仓库的发布标签或提交。
+
+## 浏览器 Web UI（OpenCode 2.5.1）
+
+`opencode pair` 为后台服务生成一次性连接链接；`opencode serve --hostname 127.0.0.1 --port 4096` 也能独立启动 API 和网页。请在已启用插件的服务和项目目录下打开会话，独立服务可能需要单独认证。
+
+**无需浏览器扩展**：输入 `/router ProviderID/模型ID` 选择该目录已有的备用模型（仅第一个 `/` 分隔 Provider），再输入 `/router-send 你的问题`。已在终端或桌面端配置的备用模型可直接使用。
+
+**输入框按钮**：从源码运行 `npm ci`、`npm run build` 后，任选一种安装方式：
+
+- Chrome / Edge：打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，点击「加载已解压的扩展程序」，选择 `dist/web` 文件夹。
+- 支持用户脚本的浏览器：把 `dist/web/human-router.user.js` 导入用户脚本管理器。局域网或 HTTPS 配对地址需在脚本管理器中添加该站点的匹配规则，例如 `http://192.168.1.10/*`。
+
+刷新网页并打开已有会话。默认匹配 `http://127.0.0.1` 和 `http://localhost` 的任意端口，仅支持页面同源的服务。点击「配置」选择模型或填写自定义 API，点击「用量」查看当前会话统计。输入文字后点击「备用」或按 `Ctrl+Enter` 仅发送这一轮；普通发送使用原生按钮。插件复用网页登录和服务端配置。更新源码后重新构建、重新加载扩展并刷新页面。
 
 ## 终端语言与快捷键
+
+**界面测试**：`npm test` 在模拟宿主中测试 Rune 控件；`npm run test:tui`（Bun 1.4.0）使用 OpenTUI 渲染 30 列和 80 列终端并模拟点击，OpenCode 服务由测试替代。两者都在 CI 中运行。Windows 上可运行 `./scripts/check-desktop.ps1` 只读检查可见的中英文桌面输入框，备用回复期间还会检查遮罩范围。脚本不点击、不发送；点击穿透和系统快捷键需另行实测。
 
 默认跟随系统语言（中文或英文），快捷键为 `Ctrl+Enter`。需要覆盖终端设置时，保留已安装的服务端插件，在 `~/.config/opencode/cli.json` 中合并以下条目：
 

@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/solid */
 import { Plugin } from "@opencode/plugin/tui"
 import { TextareaRenderable } from "@opentui/core"
-import { Show, createSignal, createEffect } from "solid-js"
+import { Show, createSignal, createEffect, onCleanup, untrack } from "solid-js"
 import { label, shortcut, translate, usage } from "./ui.ts"
 import { configure } from "./configure.ts"
 import { Router, SEND_COMMAND, errorText } from "./settings.ts"
@@ -31,7 +31,7 @@ export default Plugin.define({
       configuring = true
       try {
         const scope = location()
-        const saved = await configure(ctx.client, scope.directory, ctx.ui.dialog, t)
+        const saved = await configure(ctx.client, scope.directory, ctx.ui.dialog, t, "grouped")
         if (!saved) return
         if (location().directory === scope.directory) {
           revision++
@@ -72,13 +72,80 @@ export default Plugin.define({
     ctx.ui.slot({
       append: "prompt.footer",
       render(footer) {
-        let checking = false
+        const [checking, setChecking] = createSignal(false)
+        const [stopping, setStopping] = createSignal(false)
+        const [hasText, setHasText] = createSignal(false)
+        const [owner, setOwner] = createSignal<"primary" | "secondary" | "pending" | "idle">("idle")
+        const busy = () => !!footer.sessionID && ctx.data.session.status(footer.sessionID) === "running"
+        const ready = () => !busy() && owner() === "idle" && !checking() && !stopping() && hasText()
+        const active = (side: "primary" | "secondary") => owner() === side && !stopping()
+        let editor = ctx.renderer.currentFocusedEditor
+        const sync = () => setHasText(editor instanceof TextareaRenderable && !!editor.plainText.trim())
+        function focus() {
+          editor?.editBuffer.off("content-changed", sync)
+          editor = ctx.renderer.currentFocusedEditor
+          editor?.editBuffer.on("content-changed", sync)
+          sync()
+        }
+        focus()
+        ctx.renderer.on("focused_editor", focus)
+        onCleanup(() => {
+          ctx.renderer.off("focused_editor", focus)
+          editor?.editBuffer.off("content-changed", sync)
+        })
+
+        // Query the server even for turns started in another client or on the home screen.
+        let previous: string | undefined
+        createEffect(() => {
+          const sessionID = footer.sessionID
+          const directory = location().directory
+          const running = busy()
+          const same = sessionID === previous
+          previous = sessionID
+          if (!same) setStopping(false)
+          if (!sessionID || (!running && (!same || untrack(owner) !== "secondary"))) {
+            setOwner("idle")
+            return
+          }
+          if (!same || untrack(owner) !== "secondary") setOwner("pending")
+          let disposed = false
+          let timer: ReturnType<typeof setTimeout> | undefined
+          async function refresh(id: string) {
+            try {
+              const result = await rpc.turn({ sessionID: id }, { location: { directory } })
+              if (disposed) return
+              setOwner(result.active ? "secondary" : running ? "primary" : "idle")
+              if (!result.active) return
+            } catch {
+              if (disposed) return
+              if (!running) return setOwner("idle")
+            }
+            timer = setTimeout(() => void refresh(id), 600)
+          }
+          void refresh(sessionID)
+          onCleanup(() => { disposed = true; clearTimeout(timer) })
+        })
+
+        async function press(side: "primary" | "secondary") {
+          if (ready()) {
+            ctx.keymap.dispatch(side === "primary" ? "prompt.submit" : "human-router.send")
+            return
+          }
+          const sessionID = footer.sessionID
+          if (!sessionID || !active(side)) return
+          setStopping(true)
+          try {
+            if (side === "secondary") await rpc.stop({ sessionID }, { location: { directory: location().directory } })
+            else await ctx.client.session.interrupt({ sessionID })
+          } catch (error) { warn(errorText(error)) }
+          finally { if (footer.sessionID === sessionID) setStopping(false) }
+        }
         function sendExtra() {
           if (ctx.keymap.mode.current() !== "base" || footer.mode !== "normal") return false
           const editor = ctx.renderer.currentFocusedEditor
           if (!(editor instanceof TextareaRenderable)) return false
-          if (checking || configuring) return
-          if (footer.sessionID && ctx.data.session.status(footer.sessionID) === "running") {
+          if (checking() || configuring || !editor.plainText.trim()) return
+          if (!ready()) {
             warn(t("Wait for the current reply to finish.", "请等当前回复结束后再使用备用模型。"))
             return
           }
@@ -89,10 +156,10 @@ export default Plugin.define({
           const directory = location().directory
           const sessionID = footer.sessionID
           const text = editor.plainText
-          checking = true
+          setChecking(true)
           void rpc.settings({}, { location: { directory } }).then((settings) => {
             if (ctx.keymap.mode.current() !== "base" || footer.mode !== "normal" || footer.sessionID !== sessionID ||
-                location().directory !== directory || ctx.renderer.currentFocusedEditor !== editor || editor.plainText !== text) return
+                location().directory !== directory || ctx.renderer.currentFocusedEditor !== editor || editor.plainText !== text || busy() || owner() !== "idle") return
             if (!settings) {
               void openSettings()
               return
@@ -109,7 +176,7 @@ export default Plugin.define({
             if (editor.plainText.slice(prefix.length).trim()) ctx.keymap.dispatch("prompt.submit")
           }).catch((error) => {
             ctx.ui.toast.show({ message: errorText(error), variant: "error" })
-          }).finally(() => { checking = false })
+          }).finally(() => { setChecking(false) })
         }
 
         ctx.keymap.layer(() => ({
@@ -128,21 +195,28 @@ export default Plugin.define({
           }],
         }))
 
+        function caption(side: "primary" | "secondary") {
+          const extra = side === "secondary"
+          const title = extra ? t("2nd", "备用") : t("Send", "发送")
+          const name = extra ? second() ?? t("Configure", "配置") : ctx.ui.model.current()?.modelID ?? "…"
+          if (owner() === side) return `[${stopping() ? "…" : "■"} ${t("Stop", "停止")} · ${extra ? t("2nd", "备用") : t("Main", "主")}]`
+          return `[${ready() ? "↑" : "–"} ${title}${footer.showDetails && owner() === "idle" ? ` · ${label(name)}` : ""}]`
+        }
         return (
           <Show when={footer.mode === "normal"}>
             <box flexDirection="row" gap={1} flexShrink={0}>
               <text
-                id="human-router.normal-send"
-                fg={ctx.theme.text.muted}
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseUp={(event) => { if (event.button === 0) ctx.keymap.dispatch("prompt.submit") }}
-              >{`[${t("Send", "发送")} · ${label(ctx.ui.model.current()?.modelID ?? "…")}]`}</text>
-              <text
                 id="human-router.extra-send"
-                fg={ctx.theme.text.base}
+                fg={active("secondary") || ready() ? ctx.theme.text.base : ctx.theme.text.muted}
                 onMouseDown={(event) => event.preventDefault()}
-                onMouseUp={(event) => { if (event.button === 0) ctx.keymap.dispatch("human-router.send") }}
-               >{`[${t("2nd", "备用")} · ${label(second() ?? t("Configure", "配置"))}]`}</text>
+                onMouseUp={(event) => { if (event.button === 0) void press("secondary") }}
+              >{caption("secondary")}</text>
+              <text
+                id="human-router.normal-send"
+                fg={active("primary") || ready() ? ctx.theme.text.base : ctx.theme.text.muted}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseUp={(event) => { if (event.button === 0) void press("primary") }}
+              >{caption("primary")}</text>
             </box>
           </Show>
         )

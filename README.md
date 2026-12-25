@@ -16,13 +16,23 @@ For **OpenCode V2** (target: **2.5.1**). Install globally:
 opencode plugin add @jiqili/human-router-opencode-plugin
 ```
 
-1. Run `/router-config`. Choose a provider and a second model. OpenCode reuses the provider's credentials. If it's missing, connect it first with `/connect`.
-2. Type a prompt. Click **[Send · Atlas]** or **[2nd · Swift]** in the terminal footer, or use the shortcuts above. The buttons show your model IDs, shortened for space.
+1. Run `/router-config`. Filter the terminal list by provider, model name or ID. OpenCode reuses the provider's credentials. If it's missing, connect it first with `/connect`.
+2. Type a prompt. Click **[↑ 2nd · Swift]** on the left or **[↑ Send · Atlas]** on the right, or use the shortcuts above. Compact mode hides model IDs. During generation click **■ Stop** on the active side; the other button is muted and disabled.
 3. Run `/router-stats` in a session to see model usage.
 
 Some terminals send the same key code for Enter and Ctrl+Enter. Use the second button, change the shortcut, or type `/router-send your prompt`. Start a secondary turn when the session is idle. The command also works for one-off sends on Desktop.
 
-**Desktop 2.5.1 (experimental):** In an open session, Ctrl+Enter or the model pill **switches** the composer model. Click the native Send button. The selection persists until you switch back. The pill shows the return model. Desktop follows the app language; change the binding under Settings → Shortcuts → Toggle second model.
+**UI tests:** `npm test` exercises Rune controls with mocked host services. `npm run test:tui` (Bun 1.4.0) renders the OpenTUI footer at 30 and 80 columns and simulates clicks with mocked OpenCode services. Both run in CI. On Windows, `./scripts/check-desktop.ps1` reads the visible English or Chinese Desktop composer via UI Automation. Run it during a secondary reply to check overlay bounds. It never clicks or sends. Verify real click interception and OS shortcuts separately.
+
+**Desktop (Rune 2.6.7):** Allow `server-write` for direct submission and run `/router-config` once. In the prompt, press `Enter` or click the native Send button to use the primary model. Press `Alt+Enter` or click the gray up arrow to send the text once with your second model. For attachments, use `/router-send your prompt` with native Send. `/router-stats` shows session usage. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
+
+On Windows, Rune also assigns `Alt+Enter` to **Queue first** by default. In **Settings → Shortcuts**, move that native action to `Ctrl+Alt+Enter` (or another unused shortcut) to free `Alt+Enter` for Human Router.
+
+The left button is disabled while the primary model runs. During a turn started with the left button or `Alt+Enter`, the right button grays out and blocks clicks. Use the left Stop button to interrupt. The overlay is enabled on compatible Rune hosts and has been tested on 2.6.7. It passes normal clicks through and does not block keyboard commands or other clients.
+
+The **OpenCode compatibility** GitHub Actions workflow checks npm's latest stable versions daily at 03:23 UTC, skipping cached successful version and commit combinations. PRs and manual runs always test. It checks the source build and tests, matching Rune types, local mock submission, interruption and restoration on the real CLI, and the published server plugin's activation and settings RPC. Scheduled failures open one issue per host version while unresolved. After upgrades, verify alignment, blocked clicks and `Enter`/`Alt+Enter` bindings in Desktop.
+
+To pin an npm release of Human Router, use `@jiqili/human-router-opencode-plugin@<version>` in the `plugins` array of `opencode.json(c)`. This pins the plugin package, not the Desktop app. When loading from source, check out a specific release tag or commit instead.
 
 ## Terminal language and shortcut
 
@@ -37,6 +47,19 @@ Defaults: system locale (Chinese or English) and `ctrl+enter`. To override the t
 ```
 
 Use `en` or `zh`. Combine `ctrl`, `alt` or `ctrl+alt` with optional `shift` and a letter, digit or `enter`. Use `none` for button-only operation. Choose a key your terminal can distinguish and that isn't already in use.
+
+## Browser UI (OpenCode 2.5.1)
+
+`opencode pair` prints a one-time link to the background service. `opencode serve --hostname 127.0.0.1 --port 4096` can also start a separate API and web server, which may require its own authentication. Open a session in a directory with the server plugin enabled.
+
+**Without an extension**, run `/router providerID/modelID` to select a listed model (only the first slash separates the provider), then `/router-send your prompt`. Existing directory settings from the TUI or Desktop work too.
+
+**For composer buttons**, run `npm ci` and `npm run build` from source. Choose one:
+
+- Chrome or Edge: open `chrome://extensions` or `edge://extensions`, enable Developer mode, choose **Load unpacked** and select `dist/web`.
+- Userscript manager: import `dist/web/human-router.user.js`. For LAN or HTTPS pairing, add the specific site's match pattern in the manager, e.g. `http://192.168.1.10/*`.
+
+Refresh the page and open an existing session. Defaults match HTTP localhost and 127.0.0.1 on any port. Only same-origin servers are supported. **Settings** selects a model or a custom endpoint; **Usage** reports session totals. Click **2nd** or press `Ctrl+Enter` to send a text draft once with the second model. Use the native send button for ordinary messages. Rebuild and reload the extension and page after updates.
 
 ## Local models and custom endpoints
 

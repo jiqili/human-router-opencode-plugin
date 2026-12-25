@@ -43,25 +43,35 @@ export default Plugin.define({
     }, { providerID: PROVIDER })
 
     let saving = false
+    async function select(input: { providerID: string; id: string }) {
+      if (saving) throw new Error(t("Another save is in progress. Try again.", "另一项配置正在保存，请重试。"))
+      saving = true
+      try {
+        const { data } = await ctx.model.list({ types: ["chat"] })
+        if (!data.some((item) => item.providerID === input.providerID && item.id === input.id)) {
+          throw new Error(t("Model unavailable in this directory. Select another.", "此目录的备用模型不可用，请重新选择。"))
+        }
+        await ctx.storage.set(settingsKey, { model: input, ...(custom && { custom }) })
+        model = input
+      } finally {
+        saving = false
+      }
+    }
+    const send = await registerSend(ctx, () => model ?? undefined, t)
     await ctx.rpc.register(Router, {
+      ...send,
       settings: async () => model && {
         model,
         ...(custom && { custom: { baseURL: custom.baseURL, modelID: custom.modelID } }),
       },
       configure: async (input, rpc) => {
+        if ("providerID" in input) {
+          try { await select(input) } catch (error) { return rpc.error("invalid", errorText(error), {}) }
+          return {}
+        }
         if (saving) return rpc.error("invalid", t("Another save is in progress. Try again.", "另一项配置正在保存，请重试。"), {})
         saving = true
         try {
-          if ("providerID" in input) {
-            const { data } = await ctx.model.list({ types: ["chat"] })
-            if (!data.some((item) => item.providerID === input.providerID && item.id === input.id)) {
-              return rpc.error("invalid", t("Model unavailable in this directory. Select another.", "此目录的备用模型不可用，请重新选择。"), {})
-            }
-            await ctx.storage.set(settingsKey, { model: input, ...(custom && { custom }) })
-            model = input
-            return {}
-          }
-
           const next = normalizeSettings(input, t)
           const selection = { providerID: PROVIDER, id: next.modelID }
           const previous = custom
@@ -83,6 +93,17 @@ export default Plugin.define({
         }
       },
     })
-    await registerSend(ctx, () => model ?? undefined, t)
+    await ctx.command.transform(editor => editor.add({
+      name: "router",
+      description: t("Set second model: /router providerID/modelID", "设置备用模型：/router ProviderID/模型ID"),
+      async execute({ prompt }) {
+        const path = prompt.text.trim()
+        const separator = path.indexOf("/")
+        if (separator < 1 || separator === path.length - 1) {
+          throw new Error(t("Use /router providerID/modelID", "请输入 /router ProviderID/模型ID"))
+        }
+        await select({ providerID: path.slice(0, separator), id: path.slice(separator + 1) })
+      },
+    }))
   },
 })

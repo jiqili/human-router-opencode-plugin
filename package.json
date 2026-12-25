@@ -12,13 +12,14 @@
   "exports": {
     ".": "./src/server.ts",
     "./tui": "./src/tui.tsx",
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   },
-  "files": ["src", "dist/gui-experimental.cjs", "README.zh-CN.md"],
+  "files": ["src", "gui", "dist/web", "README.zh-CN.md"],
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.web.config.ts",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
+    "test:tui": "bun test --preload @opentui/solid/preload test/tui.test.tsx",
     "prepack": "npm run build"
   },
   "dependencies": {
