@@ -38,6 +38,8 @@ opencode plugin add @jiqili/human-router-opencode-plugin
    首页和已有会话均可用。普通换行仍可用 `Shift+Enter`。如果终端把 `Ctrl+Enter` 和 `Enter` 编码为同一个按键，可直接点按钮或输入 **`/router-send 你的问题`**。
 3. 在 **OpenCode Desktop（Rune 2.6.7）** 中允许 `server-write` 权限以直接发送消息。首次用 `/router-config` 设置备用模型。在输入框按 `Enter` 或点击原生发送按钮使用主模型；按 `Ctrl+Enter` 或点击**灰色上箭头**使用备用模型发送本轮文字，回复结束后自动恢复主模型。若要携带附件，请使用 `/router-send 你的问题` 配合原生发送。用量统计用 `/router-stats`。新版 Rune 入口替代了 Desktop 2.5.1 的旧界面入口。
 
+   Windows 上 Rune 默认也将 `Ctrl+Enter` 分配给原生的 **Send the other way (steer or queue)**。在 **Settings → Shortcuts** 中将该操作改为 `Ctrl+Shift+Enter` 或其他空闲快捷键，把 `Ctrl+Enter` 留给 Human Router。
+
 ## 浏览器 Web UI（OpenCode 2.5.1）
 
 `opencode pair` 为后台服务生成一次性连接链接；`opencode serve --hostname 127.0.0.1 --port 4096` 也能独立启动 API 和网页。请在已启用插件的服务和项目目录下打开会话，独立服务可能需要单独认证。

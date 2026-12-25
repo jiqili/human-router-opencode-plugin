@@ -218,12 +218,14 @@ export default plugin.defineWindow(ctx => {
       const label = running ? t("Stop second model", "停止备用模型回复")
         : turn?.phase === "stopping" ? t("Stopping…", "正在停止…")
         : turn ? t("Sending…", "正在发送…") : title
-      return view.Memo("gray-submit", `${key}:${version}:${view.dark}:${disabled}:${running}`, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
+      return view.Memo("gray-submit-bordered", `${key}:${version}:${view.dark}:${disabled}:${running}`, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
         w: 28, h: 28, mr: 4, radius: 6, fill: view.dark ? "#414141" : "#EAEAEA",
+        gradient: view.dark ? ["#484848", "#3C3C3C"] : ["#EFEFEF", "#E4E4E4"], angle: 180,
+        border: view.dark ? "#555555" : "#D6D6D6", borderWidth: 1,
       }, [ui.iconButton({
         icon: running ? "stop" : turn ? "clock" : "arrow-up", variant: "ghost", label, help: label,
         keybind: turn ? undefined : "human-router.send", disabled,
-        w: 28, h: 28, color: view.dark ? "#E0E0E0" : "#555555",
+        w: 28, h: 28, color: view.dark ? "#E0E0E0" : "#404040",
         onPress: disabled ? undefined : running ? () => stop(key, turn) : send,
       })])]))
     },

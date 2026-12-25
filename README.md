@@ -24,6 +24,8 @@ Some terminals send the same key code for Enter and Ctrl+Enter. Use the second b
 
 **Desktop (Rune 2.6.7):** Allow `server-write` for direct submission and run `/router-config` once. In the prompt, press `Enter` or click the native Send button to use the primary model. Press `Ctrl+Enter` or click the gray up arrow to send the text once with your second model. For attachments, use `/router-send your prompt` with native Send. `/router-stats` shows session usage. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
 
+On Windows, Rune also assigns `Ctrl+Enter` to **Send the other way (steer or queue)** by default. In **Settings → Shortcuts**, move that native action to `Ctrl+Shift+Enter` (or another unused shortcut) to free `Ctrl+Enter` for Human Router.
+
 ## Terminal language and shortcut
 
 Defaults: system locale (Chinese or English) and `ctrl+enter`. To override the terminal settings, merge this entry into `~/.config/opencode/cli.json` while keeping the server plugin installed:
