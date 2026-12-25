@@ -22,7 +22,7 @@ opencode plugin add @jiqili/human-router-opencode-plugin
 
 Some terminals send the same key code for Enter and Ctrl+Enter. Use the second button, change the shortcut, or type `/router-send your prompt`. Start a secondary turn when the session is idle. The command also works for one-off sends on Desktop.
 
-**Desktop (Rune 2.6.7):** Open **Human Router · 2nd** above the prompt to configure or switch models, or see session usage. Allow `server-rpc` if prompted. `Ctrl+Enter` switches the composer model; click Send and switch back when ready. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
+**Desktop (Rune 2.6.7):** Allow `server-write` for direct submission and run `/router-config` once. Click the purple up arrow in the composer toolbar or press `Ctrl+Enter` to send the text once with your second model. The native Send button is unchanged. For attachments, use `/router-send your prompt` with native Send. `/router-stats` shows session usage. The Rune manifest replaces the legacy Desktop 2.5.1 UI.
 
 ## Terminal language and shortcut
 

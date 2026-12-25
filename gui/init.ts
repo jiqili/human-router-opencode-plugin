@@ -1,4 +1,5 @@
 import plugin from "@opencode/plugin"
+import ui from "@opencode/ui"
 
 export default plugin.defineWindow(ctx => {
   const Composer = ctx.GetService("Composer")
@@ -8,7 +9,7 @@ export default plugin.defineWindow(ctx => {
   const Toast = ctx.GetService("Toast")
   const I18n = ctx.GetService("I18n")
   const t = (en: string, zh: string) => I18n.Locale().tag.startsWith("zh") ? zh : en
-  const previous: Record<string, { model: ComposerModel; backup: string }> = {}
+  const Tabs = ctx.GetService("Tabs")
   let working = false
 
   async function stats(session: Session) {
@@ -41,11 +42,15 @@ export default plugin.defineWindow(ctx => {
     await Dialog.AlertAsync({ title: t("Session usage · estimated USD", "会话用量 · 估算美元"), body: lines.join("\n\n") || t("No completed calls yet.", "暂无已完成的调用。") })
   }
 
-  async function run(action: string) {
+  async function run(action: "send" | "stats" | "configure") {
     if (working || !Composer.Active()) return
     const directory = Composer.Directory()
     const session = Sessions.Routed()
-    const key = `${session?.serverId}/${session?.id}/${directory}`
+    const draft = Composer.Text()
+    const model = Composer.Model()
+    const agent = Composer.Agent()
+    const unchanged = () => Composer.Active() && Composer.Directory() === directory &&
+      Sessions.Routed()?.id === session?.id && Sessions.Routed()?.serverId === session?.serverId && Composer.Text() === draft
     const scope = { directory, server: session?.serverId }
     working = true
     try {
@@ -53,13 +58,12 @@ export default plugin.defineWindow(ctx => {
         if (session) await stats(session)
         return
       }
-      const model = Composer.Model()
-      const saved = previous[key]
-      if (action === "toggle" && saved && model && `${model.providerId}/${model.modelId}` === saved.backup) {
-        Composer.SetModel(saved.model.providerId, saved.model.modelId, saved.model.variant)
-        delete previous[key]
-        Composer.Focus()
-        return
+      if (action === "send") {
+        if (Composer.Composing() || !draft.trim()) return
+        if (session?.busy) {
+          Toast.Info("Human Router", t("Wait for the current reply to finish.", "请等当前回复结束。"))
+          return
+        }
       }
       const res = await Server.RpcAsync("human-router", "settings", {}, scope)
       if (!res.ok) {
@@ -67,7 +71,11 @@ export default plugin.defineWindow(ctx => {
         return
       }
       const settings = res.json?.output ?? res.json
-      if (action === "configure" || !settings?.model) {
+      if (action === "send" && !settings?.model) {
+        Toast.Info("Human Router", t("Choose a second model with /router-config first.", "请先用 /router-config 配置备用模型。"))
+        return
+      }
+      if (action === "configure") {
         const catalog = await Server.RequestAsync("GET", "/api/model?types=chat", undefined, scope)
         if (!catalog.ok || !catalog.json?.data) {
           Toast.Error("Human Router", catalog.error || t("Cannot load models", "无法获取模型列表"))
@@ -96,11 +104,36 @@ export default plugin.defineWindow(ctx => {
         else Toast.Error("Human Router", result.error || t("Cannot save model", "无法保存模型"))
         return
       }
-      if (Sessions.Routed()?.id !== session?.id || Composer.Directory() !== directory) return
-      const backup = settings.model
-      if (model) previous[key] = { model, backup: `${backup.providerID}/${backup.id}` }
-      Composer.SetModel(backup.providerID, backup.id)
-      Composer.Focus()
+      if (!unchanged()) return
+      let id = session?.id
+      if (!id) {
+        if (!model || !directory) {
+          Toast.Info("Human Router", t("Select a project and primary model first.", "请先选择项目和主模型。"))
+          return
+        }
+        const created = await Server.RequestAsync("POST", "/api/session", {
+          location: { directory }, agent: agent || undefined,
+          model: { providerID: model.providerId, id: model.modelId, variant: model.variant },
+        }, scope)
+        id = created.json?.data?.id
+        if (!created.ok || !id) {
+          Toast.Error("Human Router", created.error || t("Cannot create session", "无法创建会话"))
+          return
+        }
+        if (!unchanged()) return
+      }
+      const result = await Server.RequestAsync("POST", `/api/session/${id}/command`, {
+        name: "router-send", text: draft, delivery: "steer",
+      }, scope)
+      if (!result.ok) {
+        Toast.Error("Human Router", result.json?.message || result.error || t("Send failed. Draft preserved.", "发送失败，已保留草稿。"))
+        return
+      }
+      if (unchanged()) {
+        Composer.SetText("")
+        if (!session) Tabs.Open({ sessionId: id })
+        else Composer.Focus()
+      } else if (!session) Tabs.Open({ sessionId: id, focus: false })
     } catch (error) {
       Toast.Error("Human Router", String(error))
     } finally {
@@ -112,13 +145,14 @@ export default plugin.defineWindow(ctx => {
     slash: { name: "router-config" }, run: () => run("configure") })
   ctx.AddCommand({ id: "stats", title: t("Session usage", "会话用量"), group: "Human Router",
     slash: { name: "router-stats" }, requiresSession: true, run: () => run("stats") })
-  ctx.AddCommand({ id: "toggle", title: t("Toggle second model", "切换备用模型"), group: "Human Router",
-    bind: "ctrl+enter", editable: true, enabled: () => Composer.Focused() && !Dialog.AnyOpen(), run: () => run("toggle") })
-  ctx.AddComposerPill({ id: "router", show: () => ({ label: t("Human Router · 2nd", "Human Router · 备用"),
-    rows: [
-      { id: "toggle", label: t("Switch model / switch back", "切换备用模型 / 切回"), run: () => run("toggle") },
-      { id: "configure", label: t("Configure second model", "配置备用模型"), run: () => run("configure") },
-      { id: "stats", label: t("Session usage", "会话用量"), run: () => run("stats") },
-    ],
-  }) })
+  const send = () => run("send")
+  const title = t("Send text with second model", "用备用模型发送文字")
+  ctx.AddCommand({ id: "send", title, group: "Human Router", bind: "ctrl+enter", editable: true,
+    enabled: () => Composer.Focused() && !Composer.Composing() && !Dialog.AnyOpen(), run: send })
+  ctx.AddSlot({ id: "send", at: "composer.toolbar", order: 1000,
+    render: view => view.Memo("send", title, () => ui.row({ grow: 1, justify: "end" }, [ui.box({
+      role: "button", label: title, help: title, cursor: "pointer", onPress: send,
+      w: 28, h: 28, radius: 14, center: true, fill: "#7352D5", hover: "#6342C4", press: "#5131AD",
+    }, [ui.icon("arrow-up", { size: 18, color: "#FFFFFF" })])])),
+  })
 })

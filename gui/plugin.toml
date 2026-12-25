@@ -1,7 +1,7 @@
 id = "human-router"
 name = "Human Router"
 version = "0.1.1"
-contract = "1.15"
+contract = "1.22"
 entry = "init.ts"
-description = "Switch between your primary and second model in the composer."
-capabilities = ["server-rpc"]
+description = "Send the current text once with the second model from the composer toolbar."
+capabilities = ["server-write"]
