@@ -10,31 +10,45 @@ export default plugin.defineWindow(ctx => {
   const I18n = ctx.GetService("I18n")
   const t = (en: string, zh: string) => I18n.Locale().tag.startsWith("zh") ? zh : en
   const Tabs = ctx.GetService("Tabs")
-  const Commands = ctx.GetService("Commands")
   const changed = ctx.CreateSignal()
-  type Turn = { phase: "sending" | "running" | "stopping"; started?: boolean }
+  type Turn = { phase: "sending" | "running" | "stopping" }
   const turns: Record<string, Turn> = {}
   function turnKey(session: Session | null) {
     return session ? `${session.serverId}/${session.id}` : `draft/${Composer.Directory()}`
   }
-  Sessions.Changed.Connect(session => {
-    const key = turnKey(session)
-    const turn = turns[key]
-    if (!turn) return
-    if (session.busy) turn.started = true
-    else if (turn.started && turn.phase !== "sending") {
+  function clearTurn(key: string, turn: Turn) {
+    if (turns[key] === turn) {
       delete turns[key]
       changed.Fire()
     }
-  })
+  }
 
-  function stop(key: string, turn: Turn) {
+  function watchTurn(key: string, turn: Turn, sessionID: string, scope: ServerRequestOptions) {
+    task.delay(0.6, async () => {
+      if (turns[key] !== turn) return
+      try {
+        const result = await Server.RpcAsync("human-router", "turn", { sessionID }, scope)
+        if (result.ok && result.json?.output?.active === false) {
+          clearTurn(key, turn)
+          return
+        }
+      } catch {
+        // A brief disconnect must not hide Stop while the server is still running.
+      }
+      if (turns[key] === turn) watchTurn(key, turn, sessionID, scope)
+    })
+  }
+
+  async function stop(key: string, turn: Turn) {
     const session = Sessions.Routed()
     if (!session || turnKey(session) !== key || turns[key] !== turn || turn.phase !== "running") return
-    if (!session.busy) return
     turn.phase = "stopping"
     changed.Fire()
-    if (!Commands.Run("prompt.stop")) {
+    try {
+      const result = await Server.RpcAsync("human-router", "stop", { sessionID: session.id }, { directory: session.directory, server: session.serverId })
+      if (!result.ok) throw new Error(result.error)
+      if (result.json?.output?.active === false) clearTurn(key, turn)
+    } catch {
       turn.phase = "running"
       changed.Fire()
       Toast.Error("Human Router", t("Unable to stop. Use the native Stop button.", "无法停止，请使用原生停止按钮。"))
@@ -168,15 +182,8 @@ export default plugin.defineWindow(ctx => {
       if (target !== key) delete turns[key]
       turns[target] = turn
       turn.phase = "running"
-      turn.started = !!Sessions.Get(id, server)?.busy
       changed.Fire()
-      // A very short reply can finish before the command acknowledgement reaches Rune.
-      task.delay(1, () => {
-        if (turns[target] === turn && !Sessions.Get(id, server)?.busy) {
-          delete turns[target]
-          changed.Fire()
-        }
-      })
+      watchTurn(target, turn, id, scope)
       if (unchanged()) {
         Composer.SetText("")
         if (!session) Tabs.Open({ sessionId: id })
@@ -200,10 +207,10 @@ export default plugin.defineWindow(ctx => {
   const send = () => run("send")
   const hasText = () => Composer.Active() && Composer.Text().trim().length > 0
   const title = t("Send with second model", "用备用模型发送")
-  ctx.AddCommand({ id: "send", title, group: "Human Router", section: "prompt", bind: "ctrl+enter", editable: true,
+  ctx.AddCommand({ id: "send", title, group: "Human Router", section: "prompt", bind: "alt+enter", editable: true,
     enabled: () => Composer.Focused() && !Composer.Composing() && !Dialog.AnyOpen(),
     run: () => {
-      // Consume Ctrl+Enter in the composer even for a blank draft so it cannot fall through to native send.
+      // Consume Alt+Enter in the composer even for a blank draft.
       if (hasText()) return send()
     },
   })
@@ -213,7 +220,7 @@ export default plugin.defineWindow(ctx => {
       const session = Sessions.Routed()
       const key = turnKey(session)
       const turn = turns[key]
-      const running = turn?.phase === "running" && !!session?.busy
+      const running = turn?.phase === "running"
       const disabled = turn ? !running : !hasText() || !!session?.busy
       const label = running ? t("Stop second model", "停止备用模型回复")
         : turn?.phase === "stopping" ? t("Stopping…", "正在停止…")

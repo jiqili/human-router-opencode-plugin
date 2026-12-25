@@ -44,6 +44,8 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
     admitted: Promise<void>
     done: Promise<void>
     releaseModel: () => Promise<void>
+    stopping?: boolean
+    handedOff?: boolean
   }>()
   const previousKey = (sessionID: string) => `previous:${sessionID}`
 
@@ -72,6 +74,7 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
         // A steer must be able to reach an active tool/agent loop, including
         // one waiting for this very input. Only wait for admission, not idle.
         await turn.admitted
+        turn.handedOff = true
         await turn.releaseModel()
       }
       return
@@ -139,4 +142,22 @@ export async function registerSend(ctx: Plugin.Context, configuredModel: () => M
       })
     },
   }))
+  return {
+    turn: async ({ sessionID }: { sessionID: string }) => {
+      const turn = active.get(sessionID)
+      return { active: !!turn && !turn.handedOff }
+    },
+    async stop({ sessionID }: { sessionID: string }) {
+      const turn = active.get(sessionID)
+      if (!turn) return { active: false }
+      await turn.admitted
+      if (active.get(sessionID) !== turn || turn.handedOff) return { active: false }
+      if (!turn.stopping) {
+        turn.stopping = true
+        try { await ctx.session.interrupt({ sessionID }) }
+        catch (error) { turn.stopping = false; throw error }
+      }
+      return { active: active.get(sessionID) === turn }
+    },
+  }
 }

@@ -10,6 +10,7 @@ async function fixture(backup = extra) {
   const storage = new Map()
   const models = new Map([["one", regular], ["two", regular]])
   const requests = []
+  const interrupted = []
   const accepted = Promise.withResolvers()
   const finished = Promise.withResolvers()
   let command, onPrompt
@@ -31,11 +32,24 @@ async function fixture(backup = extra) {
         accepted.resolve()
       },
       wait: () => finished.promise,
+      interrupt: async ({ sessionID }) => { interrupted.push(sessionID) },
     },
   }
-  await registerSend(ctx, () => backup)
-  return { ctx, models, requests, accepted, finished, storage, command }
+  const router = await registerSend(ctx, () => backup)
+  return { ctx, models, requests, accepted, finished, storage, command, router, interrupted }
 }
+
+test("Only live secondary turns can be stopped, and repeat stop requests are ignored", async () => {
+  const f = await fixture()
+  await f.command.execute({ sessionID: "one", prompt: { text: "question" }, delivery: "steer" })
+  assert.deepEqual(await f.router.turn({ sessionID: "one" }), { active: true })
+  assert.deepEqual(await f.router.stop({ sessionID: "two" }), { active: false })
+  await Promise.all([f.router.stop({ sessionID: "one" }), f.router.stop({ sessionID: "one" })])
+  assert.deepEqual(f.interrupted, ["one"])
+  await f.ctx.session.prompt({ sessionID: "one", text: "change direction", delivery: "steer" })
+  assert.deepEqual(await f.router.stop({ sessionID: "one" }), { active: false })
+  f.finished.resolve()
+})
 
 test("备用发送保留附件与上下文标记；另一会话独立；下一条恢复原模型和变体", async () => {
   const f = await fixture()

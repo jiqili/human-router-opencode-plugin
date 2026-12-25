@@ -13,15 +13,17 @@ function fixture() {
   const services = {
     Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, SetText: text => { state.text = text },
       Model: () => ({ providerId: "primary", modelId: "one", variant: "high" }), Agent: () => "build", Composing: () => false, Focus() {} },
-    Server: { RpcAsync: async () => ({ ok: true, json: { output: { model: { id: "two" } } } }),
+    Server: { async RpcAsync(_, method, input) {
+      if (method === "stop") state.stop = input.sessionID
+      return { ok: true, json: { output: method === "settings" ? { model: { id: "two" } } : { active: !!state.running } } }
+    },
       async RequestAsync(method, path, body) {
         calls.push({ method, path, body })
         if (path === "/api/session") return { ok: true, json: { data: { id: "new" } } }
         state.onSend?.()
         return { ok: state.ok }
       } },
-    Sessions: { Routed: () => state.session, Get: () => state.session, Changed: { Connect(fn) { state.changed = fn } } },
-    Commands: { Run(name) { state.stop = name; return true } },
+    Sessions: { Routed: () => state.session },
     Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false },
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
@@ -52,9 +54,9 @@ test("Rune keeps the secondary button gray in both themes, including empty draft
   }
 })
 
-test("Rune disables secondary send and consumes Ctrl+Enter without sending when the draft is blank", async () => {
+test("Rune disables secondary send and consumes Alt+Enter without sending when the draft is blank", async () => {
   const f = fixture()
-  assert.equal(f.command.bind, "ctrl+enter")
+  assert.equal(f.command.bind, "alt+enter")
   assert.equal(f.command.section, "prompt")
   assert.equal(f.command.editable, true)
   assert.equal(f.command.enabled(), true)
@@ -68,6 +70,7 @@ test("Rune disables secondary send and consumes Ctrl+Enter without sending when 
   f.state.text = "你好"
   assert.equal(f.button().disabled, false)
   await f.button().onPress()
+  await f.state.timeout()
   assert.equal(f.button().disabled, true)
 })
 
@@ -79,31 +82,32 @@ test("Rune toolbar sends once, ignores double-click and clears accepted text", a
   assert.equal(f.calls[0].body.name, "router-send")
   assert.equal(f.calls[0].body.text, "hello")
   assert.equal(f.state.text, "")
-  f.state.timeout()
+  await f.state.timeout()
   assert.equal(f.button().icon, "arrow-up")
 })
 
-test("Rune Ctrl+Enter shows progress and allows stopping only the active secondary session", async () => {
+test("Rune Alt+Enter keeps Stop across agent transitions and targets only the owning session", async () => {
   const f = fixture()
   const sending = f.shortcut()
   assert.equal(f.button().icon, "clock")
   await sending
   const session = f.state.session
-  session.busy = true
-  f.state.changed(session)
+  f.state.running = true
+  await f.state.timeout()
+  assert.equal(session.busy, undefined)
   const stop = f.button()
   assert.equal(stop.icon, "stop")
   assert.equal(stop.disabled, false)
   f.state.session = { ...session, id: "other" }
-  stop.onPress()
+  await stop.onPress()
   assert.equal(f.state.stop, undefined)
   assert.equal(f.button().icon, "arrow-up")
   f.state.session = session
-  f.button().onPress()
-  assert.equal(f.state.stop, "prompt.stop")
+  await f.button().onPress()
+  assert.equal(f.state.stop, "s")
   assert.equal(f.button().disabled, true)
-  session.busy = false
-  f.state.changed(session)
+  f.state.running = false
+  await f.state.timeout()
   assert.equal(f.button().icon, "arrow-up")
   assert.equal(f.button().disabled, true)
 })

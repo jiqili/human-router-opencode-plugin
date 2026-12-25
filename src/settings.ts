@@ -23,10 +23,14 @@ const PublicSettings = Schema.Struct({ model: ModelSelection, custom: Schema.opt
 const ConfigureInput = Schema.Union([CustomInput, ModelSelection])
 
 const empty = Schema.toStandardSchemaV1(Schema.Struct({}))
+const sessionInput = Schema.toStandardSchemaV1(Schema.Struct({ sessionID: Schema.String }))
+const turnState = Schema.toStandardSchemaV1(Schema.Struct({ active: Schema.Boolean }))
 export const Router = Rpc.define({
   id: "human-router",
   methods: {
     settings: { input: empty, output: Schema.toStandardSchemaV1(Schema.NullOr(PublicSettings)) },
+    turn: { input: sessionInput, output: turnState },
+    stop: { input: sessionInput, output: turnState },
     configure: {
       input: Schema.toStandardSchemaV1(ConfigureInput),
       output: empty,

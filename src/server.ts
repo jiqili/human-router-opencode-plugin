@@ -57,7 +57,9 @@ export default Plugin.define({
         saving = false
       }
     }
+    const send = await registerSend(ctx, () => model ?? undefined, t)
     await ctx.rpc.register(Router, {
+      ...send,
       settings: async () => model && {
         model,
         ...(custom && { custom: { baseURL: custom.baseURL, modelID: custom.modelID } }),
@@ -91,7 +93,6 @@ export default Plugin.define({
         }
       },
     })
-    await registerSend(ctx, () => model ?? undefined, t)
     await ctx.command.transform(editor => editor.add({
       name: "router",
       description: t("Set second model: /router providerID/modelID", "设置备用模型：/router ProviderID/模型ID"),
