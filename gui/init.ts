@@ -146,13 +146,14 @@ export default plugin.defineWindow(ctx => {
   ctx.AddCommand({ id: "stats", title: t("Session usage", "会话用量"), group: "Human Router",
     slash: { name: "router-stats" }, requiresSession: true, run: () => run("stats") })
   const send = () => run("send")
-  const title = t("Send text with second model", "用备用模型发送文字")
+  const title = t("Send with second model", "用备用模型发送")
   ctx.AddCommand({ id: "send", title, group: "Human Router", bind: "ctrl+enter", editable: true,
     enabled: () => Composer.Focused() && !Composer.Composing() && !Dialog.AnyOpen(), run: send })
   ctx.AddSlot({ id: "send", at: "composer.toolbar", order: 1000,
-    render: view => view.Memo("send", title, () => ui.row({ grow: 1, justify: "end" }, [ui.box({
+    render: view => view.Memo("send", view.dark ? "dark" : "light", () => ui.row({ w: "full", minW: 28, shrink: true, justify: "end" }, [ui.box({
       role: "button", label: title, help: title, cursor: "pointer", onPress: send,
-      w: 28, h: 28, radius: 14, center: true, fill: "#7352D5", hover: "#6342C4", press: "#5131AD",
-    }, [ui.icon("arrow-up", { size: 18, color: "#FFFFFF" })])])),
+      w: 28, h: 28, radius: 14, center: true,
+      fill: view.dark ? "#414141" : "#EAEAEA", hover: view.dark ? "#505050" : "#DCDCDC", press: view.dark ? "#606060" : "#CECECE",
+    }, [ui.icon("arrow-up", { size: 17, color: view.dark ? "#E0E0E0" : "#555555" })])])),
   })
 })
