@@ -153,10 +153,12 @@ export default plugin.defineWindow(ctx => {
   ctx.AddSlot({ id: "send", at: "composer.toolbar", order: 1000,
     render: view => {
       const disabled = !hasText()
-      return view.Memo("secondary-submit", disabled, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.iconButton({
-        icon: "arrow-up", variant: "submit", label: title, help: title, disabled,
-        w: 28, h: 28, mr: 4, opacity: disabled ? 1 : 0.65, onPress: disabled ? undefined : send,
-      })]))
+      return view.Memo("gray-submit", `${view.dark}:${disabled}`, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
+        w: 28, h: 28, mr: 4, radius: 6, fill: view.dark ? "#414141" : "#EAEAEA",
+      }, [ui.iconButton({
+        icon: "arrow-up", variant: "ghost", label: title, help: title, disabled,
+        w: 28, h: 28, color: view.dark ? "#E0E0E0" : "#555555", onPress: disabled ? undefined : send,
+      })])]))
     },
   })
 })

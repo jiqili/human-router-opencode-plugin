@@ -24,19 +24,28 @@ function fixture() {
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
   let slot
-  const ui = { row: (_, children) => children[0], iconButton: props => props }
+  const ui = { row: (_, children) => children[0], box: (props, children) => ({ ...children[0], fill: props.fill }), iconButton: props => props }
   const exports = {}
   runInNewContext(compiled.outputText, { exports, require: name => ({ __esModule: true, default: name === "@opencode/ui" ? ui : { defineWindow: fn => fn } }) })
   exports.default({ GetService: name => services[name], AddSlot: value => { slot = value }, AddCommand: cmd => { commands[cmd.id] = cmd } })
   assert.equal(slot.at, "composer.toolbar")
   services.Composer.Focused = () => true
   const cache = new Map()
-  const button = () => slot.render({ Memo: (_, version, build) => {
+  const button = (dark = false) => slot.render({ dark, Memo: (_, version, build) => {
     if (!cache.has(version)) cache.set(version, build())
     return cache.get(version)
   } })
   return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, enabled: commands.send.enabled }
 }
+
+test("Rune keeps the secondary button gray in both themes, including empty drafts", () => {
+  const f = fixture()
+  for (const text of ["hello", ""]) {
+    f.state.text = text
+    assert.equal(f.button().fill, "#EAEAEA")
+    assert.equal(f.button(true).fill, "#414141")
+  }
+})
 
 test("Rune disables secondary send and shortcut for blank drafts and after sending", async () => {
   const f = fixture()
