@@ -20,7 +20,7 @@ function fixture() {
         state.onSend?.()
         return { ok: state.ok }
       } },
-    Sessions: { Routed: () => state.session }, Tabs: { Open: spec => tabs.push(spec) },
+    Sessions: { Routed: () => state.session }, Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false },
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
   let slot
@@ -29,9 +29,30 @@ function fixture() {
   runInNewContext(compiled.outputText, { exports, require: name => ({ __esModule: true, default: name === "@opencode/ui" ? ui : { defineWindow: fn => fn } }) })
   exports.default({ GetService: name => services[name], AddSlot: value => { slot = value }, AddCommand: cmd => { commands[cmd.id] = cmd } })
   assert.equal(slot.at, "composer.toolbar")
-  const button = slot.render({ Memo: (_, __, build) => build() })
-  return { state, calls, tabs, errors, press: button.onPress, shortcut: commands.send.run }
+  services.Composer.Focused = () => true
+  const cache = new Map()
+  const button = () => slot.render({ Memo: (_, version, build) => {
+    if (!cache.has(version)) cache.set(version, build())
+    return cache.get(version)
+  } })
+  return { state, calls, tabs, errors, button, press: button().onPress, shortcut: commands.send.run, enabled: commands.send.enabled }
 }
+
+test("Rune disables secondary send and shortcut for blank drafts and after sending", async () => {
+  const f = fixture()
+  for (const text of ["", " \n\t"]) {
+    f.state.text = text
+    assert.equal(f.button().disabled, true)
+    assert.equal(f.button().onPress, undefined)
+    assert.equal(f.enabled(), false)
+  }
+  f.state.text = "你好"
+  assert.equal(f.enabled(), true)
+  assert.equal(f.button().disabled, false)
+  await f.button().onPress()
+  assert.equal(f.button().disabled, true)
+  assert.equal(f.enabled(), false)
+})
 
 test("Rune toolbar sends once, ignores double-click and clears accepted text", async () => {
   const f = fixture()

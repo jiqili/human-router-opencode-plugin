@@ -146,14 +146,19 @@ export default plugin.defineWindow(ctx => {
   ctx.AddCommand({ id: "stats", title: t("Session usage", "会话用量"), group: "Human Router",
     slash: { name: "router-stats" }, requiresSession: true, run: () => run("stats") })
   const send = () => run("send")
+  const hasText = () => Composer.Active() && Composer.Text().trim().length > 0
   const title = t("Send with second model", "用备用模型发送")
   ctx.AddCommand({ id: "send", title, group: "Human Router", bind: "ctrl+enter", editable: true,
-    enabled: () => Composer.Focused() && !Composer.Composing() && !Dialog.AnyOpen(), run: send })
+    enabled: () => Composer.Focused() && hasText() && !Composer.Composing() && !Dialog.AnyOpen(), run: send })
   ctx.AddSlot({ id: "send", at: "composer.toolbar", order: 1000,
-    render: view => view.Memo("send-button", view.dark ? "dark" : "light", () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
-      role: "button", label: title, help: title, cursor: "pointer", onPress: send,
-      w: 28, h: 28, mr: 4, radius: 6, center: true,
-      fill: view.dark ? "#414141" : "#EAEAEA", hover: view.dark ? "#505050" : "#DCDCDC", press: view.dark ? "#606060" : "#CECECE",
-    }, [ui.icon("arrow-up", { size: 16, color: view.dark ? "#E0E0E0" : "#555555" })])])),
+    render: view => {
+      const disabled = !hasText()
+      return view.Memo("send-button", `${view.dark}:${disabled}`, () => ui.row({ w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
+        role: "button", label: title, help: title, disabled, opacity: disabled ? 0.45 : 1,
+        cursor: disabled ? "default" : "pointer", onPress: disabled ? undefined : send,
+        w: 28, h: 28, mr: 4, radius: 6, center: true,
+        fill: view.dark ? "#414141" : "#EAEAEA", hover: view.dark ? "#505050" : "#DCDCDC", press: view.dark ? "#606060" : "#CECECE",
+      }, [ui.icon("arrow-up", { size: 16, color: view.dark ? "#E0E0E0" : "#555555" })])]))
+    },
   })
 })
