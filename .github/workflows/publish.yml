@@ -1,0 +1,101 @@
+name: Publish Human Router
+
+on:
+  pull_request:
+    paths: [package.json, package-lock.json, gui/plugin.toml, .github/workflows/publish.yml, scripts/release.mjs]
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Leave empty for a dry run. To publish, enter the exact package version (without v).'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check version against npm and the previous main commit
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          REQUESTED: ${{ inputs.version }}
+        run: node scripts/release.mjs
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - name: Test and inspect the release tarball
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run test:tui
+          npm pack
+          mv jiqili-human-router-opencode-plugin-*.tgz release.tgz
+          tar -tzf release.tgz > files.txt
+          for path in src/server.ts src/tui.tsx gui/plugin.toml gui/init.ts dist/web/manifest.json dist/web/human-router.user.js; do
+            grep -Fx "package/$path" files.txt
+          done
+          npm publish ./release.tgz --dry-run --ignore-scripts --access public
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.publish == 'true'
+        with:
+          name: npm-package
+          path: release.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: prepare
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v5
+        with:
+          name: npm-package
+      - name: Publish the tested tarball via npm trusted publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          npm publish ./release.tgz --ignore-scripts --access public --provenance
+
+  release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create Git tag and GitHub Release after npm succeeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
