@@ -7,10 +7,11 @@ import ts from "typescript"
 // Rune supplies these two modules at runtime. Exercise the actual registered handlers.
 const source = readFileSync(new URL("../gui/init.ts", import.meta.url), "utf8")
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } })
-function fixture() {
+function fixture(desktopVersion = "2.6.7") {
   const calls = [], commands = {}, tabs = [], errors = []
   const state = { text: "hello", session: { id: "s", serverId: "local" }, ok: true }
   const services = {
+    App: { Version: desktopVersion },
     Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, IsEmpty: () => !state.text.trim(), SetText: text => { state.text = text },
       Model: () => ({ providerId: "primary", modelId: "one", variant: "high" }), Agent: () => "build", Composing: () => false, Focus() {} },
     Server: { OnEvent: () => ({ Connect: fn => { state.event = fn } }), async RpcAsync(_, method, input) {
@@ -28,7 +29,8 @@ function fixture() {
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
   let slot
-  const ui = { row: (_, children) => ({ ...children[0], primary: children[1] }), box: (props, children) => ({ ...children[0], ...props }), iconButton: props => props, icon: name => ({ icon: name }) }
+  const ui = { row: (_, children) => ({ ...children[0].child, fill: children[0].fill, cursor: children[0].cursor, primary: children[1] }),
+    box: (props, [child]) => ({ ...child, ...props, child }), iconButton: props => props, icon: name => ({ icon: name }) }
   const exports = {}
   let version = 0
   const task = { spawn: fn => { state.firstCheck = fn }, delay: (seconds, fn) => {
@@ -87,6 +89,25 @@ test("Rune toolbar sends once, ignores double-click and clears accepted text", a
   assert.equal(f.state.text, "")
   await f.state.timeout()
   assert.equal(f.button().icon, "arrow-up")
+})
+
+test("Rune secondary button uses a forbidden cursor only when disabled", () => {
+  const f = fixture()
+  assert.equal(f.button().cursor, undefined)
+  f.state.text = "  "
+  assert.equal(f.button().cursor, "not-allowed")
+  f.state.text = "next prompt"
+  f.state.session.busy = true
+  assert.equal(f.button().cursor, "not-allowed")
+})
+
+test("Rune leaves native Send uncovered on unverified desktop versions", async () => {
+  const f = fixture("2.6.8")
+  assert.equal(f.button().primary, false)
+  await f.press()
+  assert.equal(f.button().primary, false)
+  assert.equal(f.button().icon, "stop")
+  assert.equal(f.calls[0].body.name, "router-send")
 })
 
 test("Rune primary overlay only intercepts clicks during a secondary turn", async () => {

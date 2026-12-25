@@ -26,7 +26,9 @@ Some terminals send the same key code for Enter and Ctrl+Enter. Use the second b
 
 On Windows, Rune also assigns `Alt+Enter` to **Queue first** by default. In **Settings → Shortcuts**, move that native action to `Ctrl+Alt+Enter` (or another unused shortcut) to free `Alt+Enter` for Human Router.
 
-The left button is disabled while the primary model runs. During a turn started with the left button or `Alt+Enter`, the right button grays out and blocks clicks. Use the left Stop button to interrupt. The right button overlays Rune 2.6.7's native control and passes normal clicks through. This overlay does not block keyboard commands or other clients. Check alignment after upgrading Rune.
+The left button is disabled while the primary model runs. On Rune **2.6.7**, during a turn started with the left button or `Alt+Enter`, the right button grays out and blocks clicks. Use the left Stop button to interrupt. The right button overlays the native control and passes normal clicks through. This overlay does not block keyboard commands or other clients. On other Desktop versions the right button stays native; the secondary button remains available on hosts compatible with the plugin's GUI contract.
+
+To pin an npm release of Human Router, use `@jiqili/human-router-opencode-plugin@<version>` in the `plugins` array of `opencode.json(c)`. This pins the plugin package, not the Desktop app. When loading from source, check out a specific release tag or commit instead.
 
 ## Terminal language and shortcut
 

@@ -10,6 +10,8 @@ export default plugin.defineWindow(ctx => {
   const I18n = ctx.GetService("I18n")
   const t = (en: string, zh: string) => I18n.Locale().tag.startsWith("zh") ? zh : en
   const Tabs = ctx.GetService("Tabs")
+  // The toolbar API is versioned, but the native Send button's position is not.
+  const coverPrimary = ctx.GetService("App").Version === "2.6.7"
   const changed = ctx.CreateSignal()
   type Turn = { phase: "sending" | "running" | "stopping" }
   const turns: Record<string, Turn> = {}
@@ -248,8 +250,11 @@ export default plugin.defineWindow(ctx => {
       const primaryDisabled = !!turn || (!primaryBusy && empty)
       const primaryStop = primaryBusy && empty
       const primaryTitle = t("Primary model unavailable while the second model is running", "备用模型运行中，主模型发送已禁用")
-      return view.Memo("dual-submit-v2", `${key}:${version}:${view.dark}:${disabled}:${running}:${primaryDisabled}:${primaryStop}`, () => ui.row({ raise: true, w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
+      return view.Memo("versioned-send", `${key}:${version}:${view.dark}:${disabled}:${running}:${primaryDisabled}:${primaryStop}`, () => ui.row({ raise: coverPrimary, w: "full", minW: 32, shrink: true, justify: "end" }, [ui.box({
         w: 28, h: 28, mr: 4, radius: 6, fill: view.dark ? "#414141" : "#EAEAEA",
+        cursor: disabled ? "not-allowed" : undefined,
+        // The disabled icon button does not participate in hit testing.
+        onPress: disabled ? () => {} : undefined,
         gradient: view.dark ? ["#484848", "#3C3C3C"] : ["#EFEFEF", "#E4E4E4"], angle: 180,
         border: view.dark ? "#555555" : "#D6D6D6", borderWidth: 1,
       }, [ui.iconButton({
@@ -260,7 +265,7 @@ export default plugin.defineWindow(ctx => {
       })]),
       // Rune 2.6.7 lays out Send 4pt beyond the toolbar. Allow 1pt for rounding
       // at fractional display scales. Pass through presses only when unlocked.
-      ui.box({
+      coverPrimary && ui.box({
         raise: true, pin: { right: -33, top: -1 }, w: 30, h: 30, center: true, fill: "bg-base",
         cursor: turn ? "not-allowed" : undefined,
         help: turn ? primaryTitle : undefined,
