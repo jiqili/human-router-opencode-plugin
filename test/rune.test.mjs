@@ -24,7 +24,7 @@ function fixture() {
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
   let slot
-  const ui = { row: (_, children) => children[0], box: props => props, icon() {} }
+  const ui = { row: (_, children) => children[0], iconButton: props => props }
   const exports = {}
   runInNewContext(compiled.outputText, { exports, require: name => ({ __esModule: true, default: name === "@opencode/ui" ? ui : { defineWindow: fn => fn } }) })
   exports.default({ GetService: name => services[name], AddSlot: value => { slot = value }, AddCommand: cmd => { commands[cmd.id] = cmd } })
