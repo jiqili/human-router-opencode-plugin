@@ -13,7 +13,7 @@ function fixture() {
   const services = {
     Composer: { Active: () => true, Directory: () => "/demo", Text: () => state.text, SetText: text => { state.text = text },
       Model: () => ({ providerId: "primary", modelId: "one", variant: "high" }), Agent: () => "build", Composing: () => false, Focus() {} },
-    Server: { async RpcAsync(_, method, input) {
+    Server: { OnEvent: () => ({ Connect: fn => { state.event = fn } }), async RpcAsync(_, method, input) {
       if (method === "stop") state.stop = input.sessionID
       return { ok: true, json: { output: method === "settings" ? { model: { id: "two" } } : { active: !!state.running } } }
     },
@@ -23,7 +23,7 @@ function fixture() {
         state.onSend?.()
         return { ok: state.ok }
       } },
-    Sessions: { Routed: () => state.session },
+    Sessions: { Routed: () => state.session, Get: () => state.session },
     Tabs: { Open: spec => tabs.push(spec) }, Dialog: { AnyOpen: () => false },
     Toast: { Error: (...args) => errors.push(args), Info() {} }, I18n: { Locale: () => ({ tag: "en" }) },
   }
@@ -31,7 +31,10 @@ function fixture() {
   const ui = { row: (_, children) => children[0], box: (props, children) => ({ ...children[0], fill: props.fill }), iconButton: props => props }
   const exports = {}
   let version = 0
-  const task = { delay: (_, fn) => { state.timeout = fn } }
+  const task = { spawn: fn => { state.firstCheck = fn }, delay: (seconds, fn) => {
+    if (seconds < 0.1) state.retry = fn
+    else state.timeout = fn
+  } }
   runInNewContext(compiled.outputText, { exports, task, require: name => ({ __esModule: true, default: name === "@opencode/ui" ? ui : { defineWindow: fn => fn } }) })
   exports.default({ CreateSignal: () => ({ Fire: () => version++, Version: () => version }),
     GetService: name => services[name], AddSlot: value => { slot = value }, AddCommand: cmd => { commands[cmd.id] = cmd } })
@@ -110,6 +113,31 @@ test("Rune Alt+Enter keeps Stop across agent transitions and targets only the ow
   await f.state.timeout()
   assert.equal(f.button().icon, "arrow-up")
   assert.equal(f.button().disabled, true)
+})
+
+test("Rune clears Stop on terminal events without waiting for the periodic check", async () => {
+  for (const status of ["succeeded", "failed", "interrupted"]) {
+    const f = fixture()
+    f.state.running = true
+    await f.press()
+    await f.state.firstCheck()
+    const event = { type: `session.execution.${status}`, serverId: "local", data: { sessionID: "s" } }
+    await f.state.event({ ...event, serverId: "other" })
+    assert.equal(f.state.retry, undefined)
+    await f.state.event(event)
+    assert.equal(f.button().icon, "stop")
+    f.state.running = false
+    await f.state.retry()
+    assert.equal(f.button().icon, "arrow-up")
+    assert.equal(f.button().disabled, true)
+  }
+})
+
+test("Rune checks immediately when a short response finishes before acknowledgement", async () => {
+  const f = fixture()
+  await f.press()
+  await f.state.firstCheck()
+  assert.equal(f.button().icon, "arrow-up")
 })
 
 test("Rune preserves rejected, busy and edited drafts", async () => {

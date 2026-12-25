@@ -51,6 +51,21 @@ test("Only live secondary turns can be stopped, and repeat stop requests are ign
   f.finished.resolve()
 })
 
+test("Stop is inactive while the finished turn restores the primary model", async () => {
+  const f = await fixture()
+  const input = { sessionID: "one" }
+  await f.command.execute({ ...input, prompt: { text: "question" }, delivery: "steer" })
+  const started = Promise.withResolvers()
+  const restored = Promise.withResolvers()
+  f.ctx.session.switchModel = () => { started.resolve(); return restored.promise }
+  f.finished.resolve()
+  await started.promise
+  assert.equal((await f.router.turn(input)).active, false)
+  assert.equal((await f.router.stop(input)).active, false)
+  assert.deepEqual(f.interrupted, [])
+  restored.resolve()
+})
+
 test("备用发送保留附件与上下文标记；另一会话独立；下一条恢复原模型和变体", async () => {
   const f = await fixture()
   const start = "/router-send check ".length

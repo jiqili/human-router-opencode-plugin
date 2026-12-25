@@ -23,21 +23,36 @@ export default plugin.defineWindow(ctx => {
     }
   }
 
+  async function refreshTurn(key: string, turn: Turn, sessionID: string, scope: ServerRequestOptions) {
+    if (turns[key] !== turn) return
+    try {
+      const result = await Server.RpcAsync("human-router", "turn", { sessionID }, { ...scope, timeout: 3 })
+      if (result.ok && result.json?.output?.active === false) clearTurn(key, turn)
+    } catch {
+      // A brief disconnect must not hide Stop while the server is still running.
+    }
+  }
+
   function watchTurn(key: string, turn: Turn, sessionID: string, scope: ServerRequestOptions) {
     task.delay(0.6, async () => {
-      if (turns[key] !== turn) return
-      try {
-        const result = await Server.RpcAsync("human-router", "turn", { sessionID }, scope)
-        if (result.ok && result.json?.output?.active === false) {
-          clearTurn(key, turn)
-          return
-        }
-      } catch {
-        // A brief disconnect must not hide Stop while the server is still running.
-      }
+      await refreshTurn(key, turn, sessionID, scope)
       if (turns[key] === turn) watchTurn(key, turn, sessionID, scope)
     })
   }
+
+  // Execution events can arrive just before session.wait resolves on the server.
+  // Confirm ownership instead of relying on transient idle states between agent steps.
+  Server.OnEvent("session.execution.", { allServers: true }).Connect(async event => {
+    if (event.type !== "session.execution.succeeded" && event.type !== "session.execution.failed" &&
+        event.type !== "session.execution.interrupted") return
+    const id = event.data.sessionID
+    const key = `${event.serverId}/${id}`
+    const turn = turns[key]
+    if (!turn || turn.phase === "sending") return
+    const scope = { server: event.serverId, directory: Sessions.Get(id, event.serverId)?.directory ?? event.directory }
+    await refreshTurn(key, turn, id, scope)
+    if (turns[key] === turn) task.delay(0.08, () => refreshTurn(key, turn, id, scope))
+  })
 
   async function stop(key: string, turn: Turn) {
     const session = Sessions.Routed()
@@ -183,7 +198,10 @@ export default plugin.defineWindow(ctx => {
       turns[target] = turn
       turn.phase = "running"
       changed.Fire()
-      watchTurn(target, turn, id, scope)
+      // The reply may already be complete by the time the command is acknowledged.
+      const targetScope = { directory, server }
+      task.spawn(() => refreshTurn(target, turn, id, targetScope))
+      watchTurn(target, turn, id, targetScope)
       if (unchanged()) {
         Composer.SetText("")
         if (!session) Tabs.Open({ sessionId: id })
