@@ -23,8 +23,18 @@ if (!(Test-Path $exe)) { throw "Rune not installed at $exe" }
 
 $config = Join-Path $HOME '.config/opencode'
 $null = New-Item -ItemType Directory -Force $config
-@{ plugins = @((Resolve-Path ./gui).Path) } | ConvertTo-Json | Set-Content (Join-Path $config 'opencode.json') -Encoding ASCII
+$gui = (Resolve-Path ./gui).Path
+@{ plugins = @($gui) } | ConvertTo-Json | Set-Content (Join-Path $config 'opencode.json') -Encoding ASCII
 Add-Type -AssemblyName UIAutomationClient, System.Windows.Forms, System.Drawing
+Add-Type @'
+using System.Runtime.InteropServices;
+public static class DesktopSmokeInput {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extra);
+  [DllImport("user32.dll")] public static extern System.IntPtr SetThreadDpiAwarenessContext(System.IntPtr context);
+}
+'@
+$null = [DesktopSmokeInput]::SetThreadDpiAwarenessContext([intptr](-4))
 Write-Host "Runner session $((Get-Process -Id $PID).SessionId); interactive=$([Environment]::UserInteractive)"
 Get-Process opencode-desktop -ErrorAction SilentlyContinue | Stop-Process
 $app = Start-Process $exe -PassThru -RedirectStandardOutput (Join-Path $artifacts 'stdout.log') -RedirectStandardError (Join-Path $artifacts 'stderr.log')
@@ -36,8 +46,20 @@ try {
     if ($app.MainWindowHandle -ne 0) {
       $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
       $elements = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-      $elements | ForEach-Object { $_.Current | Select-Object Name, BoundingRectangle, IsEnabled, IsOffscreen } |
+      $controls = @($elements | ForEach-Object { $_.Current | Select-Object Name, BoundingRectangle, IsEnabled, IsOffscreen })
+      $controls |
         Format-Table -AutoSize | Out-String -Width 200 | Set-Content (Join-Path $artifacts 'uia.txt')
+      $enable = @($controls | Where-Object { $_.Name -eq 'Enable' -and $_.IsEnabled -and !$_.IsOffscreen })
+      if (!$clickedEnable -and $enable.Count -eq 1 -and $controls.Name -contains 'Enable plugin "Human Router"?' -and $controls.Name -contains $gui) {
+        $r = $enable[0].BoundingRectangle
+        $x = [int]($r.Left + $r.Width / 2)
+        $y = [int]($r.Top + $r.Height / 2)
+        if (![DesktopSmokeInput]::SetCursorPos($x, $y)) { throw 'Cannot move the real desktop pointer.' }
+        [DesktopSmokeInput]::mouse_event(2, 0, 0, 0, [uintptr]::Zero)
+        [DesktopSmokeInput]::mouse_event(4, 0, 0, 0, [uintptr]::Zero)
+        $clickedEnable = $true
+        Write-Host 'Clicked Enable for the checked-out Human Router plugin.'
+      }
       try {
         & "$PSScriptRoot/check-desktop.ps1"
         $layoutPassed = $true
@@ -55,7 +77,8 @@ try {
   try {
     $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
     $bitmap.Save((Join-Path $artifacts 'desktop.png'), [System.Drawing.Imaging.ImageFormat]::Png)
-  } catch { Write-Warning "Screen capture failed: $_" }
-  finally { $graphics.Dispose(); $bitmap.Dispose() }
-  if (!$app.HasExited) { Stop-Process -Id $app.Id }
+  } finally {
+    $graphics.Dispose(); $bitmap.Dispose()
+    if (!$app.HasExited) { Stop-Process -Id $app.Id }
+  }
 }
